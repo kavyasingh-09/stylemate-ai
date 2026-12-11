@@ -1,0 +1,279 @@
+import json
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session, joinedload
+
+from app.ai.recommender import generate_outfit_recommendations
+from app.database import get_db
+from app.models.tables import Clothing, Favourite, Outfit, OutfitItem, User
+from app.routes.wardrobe import serialize_clothing
+from app.services.weather_service import fetch_weather_for_city
+from app.utils.security import get_current_user
+
+router = APIRouter(prefix="/api/outfits", tags=["Outfits & AI Stylist"])
+
+
+class GenerateOutfitsRequest(BaseModel):
+    occasion: str = Field(default="Casual", max_length=60)
+    weather: str = Field(default="Sunny", max_length=60)
+    style: str = Field(default="Minimal", max_length=60)
+    preferred_colour: Optional[str] = Field(default=None, max_length=60)
+    city: Optional[str] = Field(default=None, max_length=100)
+    use_live_weather: bool = Field(default=False)
+    limit: int = Field(default=6, ge=1, le=12)
+
+
+def _serialize_outfit(outfit: Outfit, favourite_ids: set[int]) -> dict:
+    items = [serialize_clothing(link.clothing) for link in outfit.items if link.clothing]
+    try:
+        palette = json.loads(outfit.colour_palette) if outfit.colour_palette else []
+    except Exception:
+        palette = []
+    return {
+        "id": outfit.id,
+        "outfit_name": outfit.outfit_name,
+        "occasion": outfit.occasion,
+        "weather": outfit.weather,
+        "style": outfit.style,
+        "score": outfit.score,
+        "explanation": outfit.explanation,
+        "colour_palette": palette,
+        "is_favourite": outfit.id in favourite_ids,
+        "created_at": outfit.created_at.isoformat() if outfit.created_at else None,
+        "items": items,
+    }
+
+
+def _user_favourite_outfit_ids(db: Session, user_id: int) -> set[int]:
+    rows = db.query(Favourite.outfit_id).filter(Favourite.user_id == user_id).all()
+    return {r[0] for r in rows}
+
+
+@router.post("/generate")
+def generate_outfits(
+    payload: GenerateOutfitsRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    wardrobe: List[Clothing] = (
+        db.query(Clothing).filter(Clothing.user_id == current_user.id).all()
+    )
+
+    weather_context = None
+    active_weather = payload.weather
+    temp_c = None
+
+    if payload.use_live_weather:
+        weather_context = fetch_weather_for_city(payload.city or current_user.default_city)
+        active_weather = weather_context["weather_category"]
+        temp_c = weather_context["temperature_c"]
+
+    result = generate_outfit_recommendations(
+        wardrobe=wardrobe,
+        occasion=payload.occasion,
+        weather=active_weather,
+        style=payload.style,
+        preferred_colour=payload.preferred_colour,
+        temp_c=temp_c,
+        limit=payload.limit,
+    )
+
+    if not result["recommendations"]:
+        return {
+            "outfits": [],
+            "message": result["message"],
+            "weather_context": weather_context,
+            "total_candidates_evaluated": 0,
+        }
+
+    saved_outfits = []
+    for rec in result["recommendations"]:
+        outfit = Outfit(
+            user_id=current_user.id,
+            outfit_name=rec["outfit_name"],
+            occasion=rec["occasion"],
+            weather=rec["weather"],
+            style=rec["style"],
+            score=rec["score"],
+            explanation=rec["explanation"],
+            colour_palette=json.dumps(rec["colour_palette"]),
+        )
+        db.add(outfit)
+        db.flush()
+
+        for cloth in rec["items"]:
+            db.add(OutfitItem(outfit_id=outfit.id, clothing_id=cloth.id))
+
+        saved_outfits.append((outfit, rec["breakdown"], rec["harmony_note"], rec["weather_advice"]))
+
+    db.commit()
+    fav_ids = _user_favourite_outfit_ids(db, current_user.id)
+
+    response_outfits = []
+    for outfit, breakdown, harmony_note, weather_advice in saved_outfits:
+        db.refresh(outfit)
+        loaded = (
+            db.query(Outfit)
+            .options(joinedload(Outfit.items).joinedload(OutfitItem.clothing))
+            .filter(Outfit.id == outfit.id)
+            .first()
+        )
+        serialized = _serialize_outfit(loaded, fav_ids)
+        serialized["breakdown"] = breakdown
+        serialized["harmony_note"] = harmony_note
+        serialized["weather_advice"] = weather_advice
+        response_outfits.append(serialized)
+
+    return {
+        "outfits": response_outfits,
+        "message": result["message"],
+        "weather_context": weather_context,
+        "total_candidates_evaluated": result["total_candidates_evaluated"],
+    }
+
+
+@router.get("")
+def list_outfits(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    outfits = (
+        db.query(Outfit)
+        .options(joinedload(Outfit.items).joinedload(OutfitItem.clothing))
+        .filter(Outfit.user_id == current_user.id)
+        .order_by(Outfit.created_at.desc())
+        .limit(30)
+        .all()
+    )
+    fav_ids = _user_favourite_outfit_ids(db, current_user.id)
+    return {"outfits": [_serialize_outfit(o, fav_ids) for o in outfits]}
+
+
+@router.get("/favourites/list")
+def list_favourites(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    favs = (
+        db.query(Favourite)
+        .options(
+            joinedload(Favourite.outfit)
+            .joinedload(Outfit.items)
+            .joinedload(OutfitItem.clothing)
+        )
+        .filter(Favourite.user_id == current_user.id)
+        .order_by(Favourite.created_at.desc())
+        .all()
+    )
+    fav_ids = {f.outfit_id for f in favs}
+    items = []
+    for f in favs:
+        if f.outfit:
+            data = _serialize_outfit(f.outfit, fav_ids)
+            data["favourite_id"] = f.id
+            data["saved_at"] = f.created_at.isoformat() if f.created_at else None
+            items.append(data)
+    return {"favourites": items}
+
+
+@router.get("/{outfit_id}")
+def get_outfit_detail(
+    outfit_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    outfit = (
+        db.query(Outfit)
+        .options(joinedload(Outfit.items).joinedload(OutfitItem.clothing))
+        .filter(Outfit.id == outfit_id, Outfit.user_id == current_user.id)
+        .first()
+    )
+    if not outfit:
+        raise HTTPException(status_code=404, detail="Outfit not found.")
+    fav_ids = _user_favourite_outfit_ids(db, current_user.id)
+    data = _serialize_outfit(outfit, fav_ids)
+
+    # Compute suitable occasions from constituent garments
+    occ_set = []
+    for it in data["items"]:
+        for part in (it.get("occasion") or "").split(","):
+            clean = part.strip()
+            if clean and clean not in occ_set:
+                occ_set.append(clean)
+    data["suitable_occasions"] = occ_set or [outfit.occasion]
+    return {"outfit": data}
+
+
+@router.post("/{outfit_id}/favourite", status_code=status.HTTP_201_CREATED)
+def save_to_favourites(
+    outfit_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    outfit = (
+        db.query(Outfit)
+        .filter(Outfit.id == outfit_id, Outfit.user_id == current_user.id)
+        .first()
+    )
+    if not outfit:
+        raise HTTPException(status_code=404, detail="Outfit not found.")
+
+    existing = (
+        db.query(Favourite)
+        .filter(Favourite.user_id == current_user.id, Favourite.outfit_id == outfit_id)
+        .first()
+    )
+    if existing:
+        return {"message": "Already saved in your favourites.", "is_favourite": True}
+
+    fav = Favourite(user_id=current_user.id, outfit_id=outfit_id)
+    db.add(fav)
+    db.commit()
+    return {"message": "Saved outfit to favourites.", "is_favourite": True}
+
+
+@router.delete("/{outfit_id}/favourite")
+def remove_from_favourites(
+    outfit_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    fav = (
+        db.query(Favourite)
+        .filter(Favourite.user_id == current_user.id, Favourite.outfit_id == outfit_id)
+        .first()
+    )
+    if not fav:
+        raise HTTPException(status_code=404, detail="Favourite entry not found.")
+    db.delete(fav)
+    db.commit()
+    return {"message": "Removed from favourites.", "is_favourite": False}
+
+
+@router.post("/{outfit_id}/wear")
+def wear_outfit(
+    outfit_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    outfit = (
+        db.query(Outfit)
+        .options(joinedload(Outfit.items).joinedload(OutfitItem.clothing))
+        .filter(Outfit.id == outfit_id, Outfit.user_id == current_user.id)
+        .first()
+    )
+    if not outfit:
+        raise HTTPException(status_code=404, detail="Outfit not found.")
+
+    updated_names = []
+    for link in outfit.items:
+        if link.clothing:
+            link.clothing.wear_count = (link.clothing.wear_count or 0) + 1
+            updated_names.append(link.clothing.clothing_name)
+    db.commit()
+    return {
+        "message": f"Logged today's wear for {outfit.outfit_name}.",
+        "updated_items": updated_names,
+    }
