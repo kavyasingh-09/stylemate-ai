@@ -5,7 +5,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, joinedload
 
-from app.ai.recommender import generate_outfit_recommendations
+from app.ai.recommender import (
+    find_best_swap_candidates,
+    generate_capsule_wardrobe,
+    generate_outfit_recommendations,
+)
 from app.database import get_db
 from app.models.tables import Clothing, Favourite, Outfit, OutfitItem, User
 from app.routes.wardrobe import serialize_clothing
@@ -23,6 +27,20 @@ class GenerateOutfitsRequest(BaseModel):
     city: Optional[str] = Field(default=None, max_length=100)
     use_live_weather: bool = Field(default=False)
     limit: int = Field(default=6, ge=1, le=12)
+
+
+class CapsuleRequest(BaseModel):
+    days: int = Field(default=3, ge=2, le=7)
+    occasions: List[str] = Field(default_factory=lambda: ["Travel", "Casual"])
+    weather: str = Field(default="Sunny", max_length=60)
+    style: str = Field(default="Minimal", max_length=60)
+    city: Optional[str] = Field(default=None, max_length=100)
+    use_live_weather: bool = Field(default=False)
+
+
+class SwapItemRequest(BaseModel):
+    replace_clothing_id: int
+    preferred_clothing_id: Optional[int] = None
 
 
 def _serialize_outfit(outfit: Outfit, favourite_ids: set[int]) -> dict:
@@ -178,6 +196,82 @@ def list_favourites(
     return {"favourites": items}
 
 
+@router.post("/capsule")
+def build_capsule_packing(
+    payload: CapsuleRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    wardrobe: List[Clothing] = (
+        db.query(Clothing).filter(Clothing.user_id == current_user.id).all()
+    )
+    active_weather = payload.weather
+    temp_c = None
+    weather_context = None
+    if payload.use_live_weather:
+        weather_context = fetch_weather_for_city(payload.city or current_user.default_city)
+        active_weather = weather_context["weather_category"]
+        temp_c = weather_context["temperature_c"]
+
+    cap = generate_capsule_wardrobe(
+        wardrobe=wardrobe,
+        days=payload.days,
+        occasions=payload.occasions,
+        weather=active_weather,
+        style=payload.style,
+        temp_c=temp_c,
+    )
+
+    if not cap["outfits"]:
+        return {
+            "capsule_items": [],
+            "outfits": [],
+            "message": cap["message"],
+            "weather_context": weather_context,
+        }
+
+    saved = []
+    for rec in cap["outfits"]:
+        outfit = Outfit(
+            user_id=current_user.id,
+            outfit_name=rec["outfit_name"],
+            occasion=rec["occasion"],
+            weather=rec["weather"],
+            style=rec["style"],
+            score=rec["score"],
+            explanation=rec["explanation"],
+            colour_palette=json.dumps(rec["colour_palette"]),
+        )
+        db.add(outfit)
+        db.flush()
+        for cloth in rec["items"]:
+            db.add(OutfitItem(outfit_id=outfit.id, clothing_id=cloth.id))
+        saved.append((outfit, rec["breakdown"], rec["harmony_note"], rec["weather_advice"]))
+
+    db.commit()
+    fav_ids = _user_favourite_outfit_ids(db, current_user.id)
+    out_list = []
+    for outfit, breakdown, harmony_note, weather_advice in saved:
+        loaded = (
+            db.query(Outfit)
+            .options(joinedload(Outfit.items).joinedload(OutfitItem.clothing))
+            .filter(Outfit.id == outfit.id)
+            .first()
+        )
+        ser = _serialize_outfit(loaded, fav_ids)
+        ser["breakdown"] = breakdown
+        ser["harmony_note"] = harmony_note
+        ser["weather_advice"] = weather_advice
+        out_list.append(ser)
+
+    return {
+        "capsule_items": [serialize_clothing(c) for c in cap["capsule_items"]],
+        "outfits": out_list,
+        "message": cap["message"],
+        "weather_context": weather_context,
+    }
+
+
 @router.get("/{outfit_id}")
 def get_outfit_detail(
     outfit_id: int,
@@ -277,3 +371,77 @@ def wear_outfit(
         "message": f"Logged today's wear for {outfit.outfit_name}.",
         "updated_items": updated_names,
     }
+
+
+@router.post("/{outfit_id}/swap")
+def swap_outfit_item(
+    outfit_id: int,
+    payload: SwapItemRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    outfit = (
+        db.query(Outfit)
+        .options(joinedload(Outfit.items).joinedload(OutfitItem.clothing))
+        .filter(Outfit.id == outfit_id, Outfit.user_id == current_user.id)
+        .first()
+    )
+    if not outfit:
+        raise HTTPException(status_code=404, detail="Outfit not found.")
+
+    current_items = [link.clothing for link in outfit.items if link.clothing]
+    wardrobe = db.query(Clothing).filter(Clothing.user_id == current_user.id).all()
+
+    candidates = find_best_swap_candidates(
+        current_items=current_items,
+        replace_clothing_id=payload.replace_clothing_id,
+        wardrobe=wardrobe,
+        occasion=outfit.occasion,
+        weather=outfit.weather,
+        style=outfit.style,
+    )
+    if not candidates:
+        raise HTTPException(
+            status_code=400,
+            detail="No other pieces in this category are available in your wardrobe to swap.",
+        )
+
+    chosen = candidates[0]
+    if payload.preferred_clothing_id is not None:
+        match = next(
+            (c for c in candidates if c["swapped_in"].id == payload.preferred_clothing_id),
+            None,
+        )
+        if match:
+            chosen = match
+
+    # Update outfit items & metadata
+    db.query(OutfitItem).filter(OutfitItem.outfit_id == outfit.id).delete()
+    for cloth in chosen["items"]:
+        db.add(OutfitItem(outfit_id=outfit.id, clothing_id=cloth.id))
+
+    outfit.outfit_name = chosen["outfit_name"]
+    outfit.score = chosen["score"]
+    outfit.explanation = chosen["explanation"]
+    outfit.colour_palette = json.dumps(chosen["colour_palette"])
+    db.commit()
+
+    fav_ids = _user_favourite_outfit_ids(db, current_user.id)
+    loaded = (
+        db.query(Outfit)
+        .options(joinedload(Outfit.items).joinedload(OutfitItem.clothing))
+        .filter(Outfit.id == outfit.id)
+        .first()
+    )
+    serialized = _serialize_outfit(loaded, fav_ids)
+    serialized["breakdown"] = chosen["breakdown"]
+    serialized["swapped_in"] = serialize_clothing(chosen["swapped_in"])
+    serialized["swapped_out"] = serialize_clothing(chosen["swapped_out"])
+    serialized["alternatives"] = [
+        {
+            "item": serialize_clothing(c["swapped_in"]),
+            "projected_score": c["score"],
+        }
+        for c in candidates[:4]
+    ]
+    return {"outfit": serialized, "message": f"Swapped in {chosen['swapped_in'].clothing_name}."}

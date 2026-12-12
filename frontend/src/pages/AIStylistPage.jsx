@@ -6,6 +6,7 @@ import {
   CloudSun,
   Heart,
   Loader2,
+  Luggage,
   MapPin,
   Shirt,
   Snowflake,
@@ -13,7 +14,7 @@ import {
   Sun,
   Wand2,
 } from "lucide-react";
-import { api } from "../services/api";
+import { api, resolveAssetUrl } from "../services/api";
 import { useAuth } from "../hooks/useAuth";
 import { useToast } from "../hooks/useToast";
 import { OutfitSkeletonGrid } from "../components/SkeletonCard";
@@ -44,6 +45,10 @@ export default function AIStylistPage() {
   const [statusMessage, setStatusMessage] = useState("");
   const [selectedOutfit, setSelectedOutfit] = useState(null);
 
+  const [mode, setMode] = useState("daily"); // "daily" | "capsule"
+  const [tripDays, setTripDays] = useState(3);
+  const [capsuleItems, setCapsuleItems] = useState([]);
+
   const loadWeather = async (targetCity) => {
     setLoadingWeather(true);
     try {
@@ -68,24 +73,47 @@ export default function AIStylistPage() {
     if (e) e.preventDefault();
     setGenerating(true);
     try {
-      const res = await api.generateOutfits({
-        occasion,
-        weather,
-        style,
-        preferred_colour: preferredColour || null,
-        city,
-        use_live_weather: useLiveWeather,
-        limit: 6,
-      });
-      setOutfits(res.outfits || []);
-      setStatusMessage(res.message || "");
-      if (res.weather_context) {
-        setWeatherInfo(res.weather_context);
-      }
-      if ((res.outfits || []).length === 0) {
-        showToast(res.message || "Add more pieces to generate outfits.", "info");
+      if (mode === "capsule") {
+        const res = await api.generateCapsule({
+          days: tripDays,
+          occasions: [occasion, "Casual"],
+          weather,
+          style,
+          city,
+          use_live_weather: useLiveWeather,
+        });
+        setCapsuleItems(res.capsule_items || []);
+        setOutfits(res.outfits || []);
+        setStatusMessage(res.message || "");
+        if (res.weather_context) {
+          setWeatherInfo(res.weather_context);
+        }
+        if ((res.outfits || []).length === 0) {
+          showToast(res.message || "Add more pieces to build a capsule.", "info");
+        } else {
+          showToast(res.message || "Trip capsule ready!", "success");
+        }
       } else {
-        showToast(`Curated ${res.outfits.length} personalized outfits!`, "success");
+        setCapsuleItems([]);
+        const res = await api.generateOutfits({
+          occasion,
+          weather,
+          style,
+          preferred_colour: preferredColour || null,
+          city,
+          use_live_weather: useLiveWeather,
+          limit: 6,
+        });
+        setOutfits(res.outfits || []);
+        setStatusMessage(res.message || "");
+        if (res.weather_context) {
+          setWeatherInfo(res.weather_context);
+        }
+        if ((res.outfits || []).length === 0) {
+          showToast(res.message || "Add more pieces to generate outfits.", "info");
+        } else {
+          showToast(`Curated ${res.outfits.length} personalized outfits!`, "success");
+        }
       }
     } catch (err) {
       showToast(err.message || "Failed to generate outfits.", "error");
@@ -139,6 +167,37 @@ export default function AIStylistPage() {
             Select your occasion, weather, and aesthetic to rank tailored looks
             from your own wardrobe.
           </p>
+        </div>
+
+        {/* Mode Switcher */}
+        <div className="inline-flex p-1.5 rounded-full bg-white border border-[#242424]/10 soft-shadow self-start">
+          <button
+            type="button"
+            onClick={() => {
+              setMode("daily");
+              setCapsuleItems([]);
+            }}
+            className={`px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all ${
+              mode === "daily"
+                ? "bg-[#242424] text-[#F8F7F4]"
+                : "text-[#242424]/65 hover:text-[#242424]"
+            }`}
+          >
+            <Wand2 className="w-3.5 h-3.5" />
+            Daily Outfits
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("capsule")}
+            className={`px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all ${
+              mode === "capsule"
+                ? "bg-[#242424] text-[#F8F7F4]"
+                : "text-[#242424]/65 hover:text-[#242424]"
+            }`}
+          >
+            <Luggage className="w-3.5 h-3.5" />
+            Trip Capsule Mode
+          </button>
         </div>
       </div>
 
@@ -289,24 +348,48 @@ export default function AIStylistPage() {
             </div>
           </div>
 
-          {/* Preferred Colour */}
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[#242424]/60 mb-2">
-              Preferred Colour (Optional)
-            </label>
-            <select
-              value={preferredColour}
-              onChange={(e) => setPreferredColour(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F7F4] border border-[#242424]/12 text-sm"
-            >
-              <option value="">Any harmonious palette</option>
-              {COLOURS.map((c) => (
-                <option key={c.name} value={c.name}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          {/* Preferred Colour OR Trip Days */}
+          {mode === "capsule" ? (
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[#242424]/60 mb-2">
+                Trip Duration (Days)
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {[2, 3, 4, 5, 7].map((d) => (
+                  <button
+                    type="button"
+                    key={d}
+                    onClick={() => setTripDays(d)}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                      tripDays === d
+                        ? "bg-[#242424] text-[#F8F7F4]"
+                        : "bg-[#F8F7F4] text-[#242424]/75 hover:bg-[#E6DFD3]/60"
+                    }`}
+                  >
+                    {d} Days
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[#242424]/60 mb-2">
+                Preferred Colour (Optional)
+              </label>
+              <select
+                value={preferredColour}
+                onChange={(e) => setPreferredColour(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F7F4] border border-[#242424]/12 text-sm"
+              >
+                <option value="">Any harmonious palette</option>
+                {COLOURS.map((c) => (
+                  <option key={c.name} value={c.name}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-[#242424]/8">
@@ -324,10 +407,56 @@ export default function AIStylistPage() {
             ) : (
               <Wand2 className="w-4 h-4 text-[#B9A7E8]" />
             )}
-            {generating ? "Styling Your Outfits..." : "Generate AI Outfits"}
+            {generating
+              ? mode === "capsule"
+                ? "Packing Capsule..."
+                : "Styling Your Outfits..."
+              : mode === "capsule"
+              ? `Pack ${tripDays}-Day Capsule`
+              : "Generate AI Outfits"}
           </button>
         </div>
       </form>
+
+      {/* Capsule Packing Checklist */}
+      {!generating && capsuleItems.length > 0 && (
+        <div className="rounded-3xl bg-white border border-[#B9A7E8]/50 p-6 soft-shadow space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-[#B9A7E8]/30 flex items-center justify-center">
+                <Luggage className="w-4 h-4 text-[#242424]" />
+              </div>
+              <div>
+                <h2 className="font-semibold text-base text-[#242424]">
+                  Capsule Packing List ({capsuleItems.length} Pieces)
+                </h2>
+                <p className="text-xs text-[#242424]/60">
+                  Compact mix-and-match essentials selected for your {tripDays}-day trip
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+            {capsuleItems.map((item) => (
+              <div
+                key={item.id}
+                className="rounded-2xl bg-[#F8F7F4] border border-[#242424]/6 p-2 space-y-1.5"
+              >
+                <div className="aspect-[3/4] rounded-xl overflow-hidden bg-white">
+                  <img
+                    src={resolveAssetUrl(item.image_url)}
+                    alt={item.clothing_name}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <p className="text-[11px] font-semibold truncate">{item.clothing_name}</p>
+                <p className="text-[10px] text-[#242424]/55 truncate">{item.category}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Recommendations */}
       {generating ? (
@@ -392,7 +521,7 @@ export default function AIStylistPage() {
                       <div key={item.id} className="space-y-1">
                         <div className="aspect-[3/4] rounded-2xl bg-[#F1EFEA] overflow-hidden border border-[#242424]/6">
                           <img
-                            src={item.image_url}
+                            src={resolveAssetUrl(item.image_url)}
                             alt={item.clothing_name}
                             className="w-full h-full object-cover"
                           />
@@ -465,6 +594,12 @@ export default function AIStylistPage() {
         outfit={selectedOutfit}
         onClose={() => setSelectedOutfit(null)}
         onToggleFavourite={handleToggleFavourite}
+        onOutfitUpdated={(updated) => {
+          setSelectedOutfit(updated);
+          setOutfits((prev) =>
+            prev.map((o) => (o.id === updated.id ? updated : o))
+          );
+        }}
       />
     </div>
   );

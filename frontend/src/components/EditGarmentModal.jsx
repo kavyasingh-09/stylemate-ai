@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, Loader2, Sparkles, X } from "lucide-react";
-import { api } from "../services/api";
+import { api, resolveAssetUrl } from "../services/api";
 import { useToast } from "../hooks/useToast";
 import { CATEGORIES, COLOURS, OCCASIONS, SEASONS } from "../utils/constants";
 
@@ -96,7 +96,7 @@ export default function EditGarmentModal({ item, onClose, onUpdated }) {
             <div className="md:col-span-5 space-y-4">
               <div className="aspect-[4/5] rounded-2xl overflow-hidden bg-white border border-[#242424]/8">
                 <img
-                  src={item.image_url}
+                  src={resolveAssetUrl(item.image_url)}
                   alt={item.clothing_name}
                   className="w-full h-full object-cover"
                 />
@@ -113,7 +113,7 @@ export default function EditGarmentModal({ item, onClose, onUpdated }) {
                       <div key={sim.id} className="space-y-1">
                         <div className="aspect-square rounded-xl overflow-hidden bg-[#F8F7F4]">
                           <img
-                            src={sim.image_url}
+                            src={resolveAssetUrl(sim.image_url)}
                             alt={sim.clothing_name}
                             className="w-full h-full object-cover"
                           />

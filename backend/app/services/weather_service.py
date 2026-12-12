@@ -1,5 +1,6 @@
 import logging
-from typing import Any, Dict
+from datetime import datetime, timedelta
+from typing import Any, Dict, List
 
 import requests
 
@@ -156,4 +157,91 @@ def fetch_weather_for_city(city: str) -> Dict[str, Any]:
         "condition": "Partly Cloudy (Offline Fallback)",
         "source": "offline-fallback",
         **advice,
+    }
+
+
+def fetch_weekly_forecast(city: str) -> Dict[str, Any]:
+    """Return 7-day daily forecast starting today for the Weekly Outfit Planner."""
+    clean_city = (city or settings.DEFAULT_CITY or "London").strip()
+    try:
+        geo = requests.get(
+            "https://geocoding-api.open-meteo.com/v1/search",
+            params={"name": clean_city, "count": 1, "language": "en", "format": "json"},
+            timeout=6,
+        )
+        if geo.status_code == 200 and geo.json().get("results"):
+            loc = geo.json()["results"][0]
+            wx = requests.get(
+                "https://api.open-meteo.com/v1/forecast",
+                params={
+                    "latitude": loc["latitude"],
+                    "longitude": loc["longitude"],
+                    "daily": "temperature_2m_max,temperature_2m_min,weather_code",
+                    "forecast_days": 7,
+                    "timezone": "auto",
+                },
+                timeout=6,
+            )
+            if wx.status_code == 200:
+                daily = wx.json()["daily"]
+                days: List[Dict[str, Any]] = []
+                for idx, date_str in enumerate(daily["time"]):
+                    t_max = float(daily["temperature_2m_max"][idx])
+                    t_min = float(daily["temperature_2m_min"][idx])
+                    avg_t = (t_max + t_min) / 2.0
+                    cond, is_rain = _wmo_code_to_description(int(daily["weather_code"][idx]))
+                    advice = _classify_weather(avg_t, cond, is_rain=is_rain)
+                    dt = datetime.strptime(date_str, "%Y-%m-%d").date()
+                    days.append(
+                        {
+                            "date": date_str,
+                            "day_name": dt.strftime("%a"),
+                            "day_label": dt.strftime("%b %d"),
+                            "temp_max_c": round(t_max, 1),
+                            "temp_min_c": round(t_min, 1),
+                            "condition": cond,
+                            "weather_category": advice["weather_category"],
+                            "layering_tip": advice["layering_tip"],
+                        }
+                    )
+                return {
+                    "city": loc.get("name", clean_city),
+                    "country": loc.get("country_code", ""),
+                    "source": "open-meteo",
+                    "days": days,
+                }
+    except Exception as exc:
+        logger.warning("Weekly forecast lookup failed: %s", exc)
+
+    today = datetime.now().date()
+    sample_pattern = [
+        (21.0, 14.0, "Partly Cloudy", False),
+        (23.5, 15.0, "Clear Sky", False),
+        (17.0, 11.5, "Rain Showers", True),
+        (18.5, 12.0, "Overcast Clouds", False),
+        (12.0, 6.5, "Crisp & Cold", False),
+        (22.0, 14.5, "Clear Sky", False),
+        (20.0, 13.0, "Partly Cloudy", False),
+    ]
+    days = []
+    for i, (tmax, tmin, cond, is_rain) in enumerate(sample_pattern):
+        dt = today + timedelta(days=i)
+        advice = _classify_weather((tmax + tmin) / 2.0, cond, is_rain=is_rain)
+        days.append(
+            {
+                "date": dt.isoformat(),
+                "day_name": dt.strftime("%a"),
+                "day_label": dt.strftime("%b %d"),
+                "temp_max_c": tmax,
+                "temp_min_c": tmin,
+                "condition": cond,
+                "weather_category": advice["weather_category"],
+                "layering_tip": advice["layering_tip"],
+            }
+        )
+    return {
+        "city": clean_city,
+        "country": "",
+        "source": "offline-fallback",
+        "days": days,
     }

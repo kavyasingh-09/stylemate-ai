@@ -14,6 +14,7 @@ import FavouritesPage from "./pages/FavouritesPage";
 import AnalyticsPage from "./pages/AnalyticsPage";
 import ProfilePage from "./pages/ProfilePage";
 import AboutPage from "./pages/AboutPage";
+import PlannerPage from "./pages/PlannerPage";
 
 function AnimatedRoutes() {
   const location = useLocation();
@@ -52,6 +53,14 @@ function AnimatedRoutes() {
             element={
               <ProtectedRoute>
                 <FavouritesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/planner"
+            element={
+              <ProtectedRoute>
+                <PlannerPage />
               </ProtectedRoute>
             }
           />

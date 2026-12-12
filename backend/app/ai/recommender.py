@@ -281,6 +281,58 @@ def _outfit_title(items: List[Clothing], style: str, occasion: str) -> str:
     return f"{palette_lead} {style} {occasion} Look"
 
 
+def score_outfit_items(
+    items: List[Clothing],
+    occasion: str = "Casual",
+    weather: str = "Sunny",
+    style: str = "Minimal",
+    preferred_colour: Optional[str] = None,
+    temp_c: Optional[float] = None,
+) -> Dict[str, Any]:
+    """Compute unified multi-factor compatibility score and explanation for an item set."""
+    colour_s, harmony_note = _colour_harmony_score(items, preferred_colour)
+    occ_s = _occasion_score(items, occasion)
+    wea_s, weather_advice = _weather_score(items, weather, temp_c=temp_c)
+    style_s = _style_and_embedding_score(items, style)
+
+    avg_wear = float(np.mean([i.wear_count or 0 for i in items])) if items else 0.0
+    freshness = max(0.0, 5.0 - min(avg_wear, 5.0))
+
+    total_score = round(
+        0.30 * colour_s + 0.25 * occ_s + 0.25 * wea_s + 0.20 * style_s + freshness * 0.4,
+        1,
+    )
+    total_score = min(99.4, total_score)
+
+    palette = []
+    seen_c = set()
+    for it in items:
+        if it.colour not in seen_c:
+            seen_c.add(it.colour)
+            palette.append({"name": it.colour, "hex": it.colour_hex})
+
+    return {
+        "outfit_name": _outfit_title(items, style, occasion),
+        "occasion": occasion,
+        "weather": weather,
+        "style": style,
+        "score": total_score,
+        "breakdown": {
+            "colour_harmony": round(colour_s, 1),
+            "occasion_fit": round(occ_s, 1),
+            "weather_suitability": round(wea_s, 1),
+            "style_coherence": round(style_s, 1),
+        },
+        "harmony_note": harmony_note,
+        "weather_advice": weather_advice,
+        "explanation": _build_explanation(
+            items, occasion, weather, style, harmony_note, weather_advice
+        ),
+        "colour_palette": palette,
+        "items": items,
+    }
+
+
 def generate_outfit_recommendations(
     wardrobe: List[Clothing],
     occasion: str = "Casual",
@@ -370,49 +422,15 @@ def generate_outfit_recommendations(
             continue
         seen_signatures.add(sig)
 
-        colour_s, harmony_note = _colour_harmony_score(items, preferred_colour)
-        occ_s = _occasion_score(items, occasion)
-        wea_s, weather_advice = _weather_score(items, weather, temp_c=temp_c)
-        style_s = _style_and_embedding_score(items, style)
-
-        # Freshness bonus for lesser-worn items
-        avg_wear = float(np.mean([i.wear_count or 0 for i in items]))
-        freshness = max(0.0, 5.0 - min(avg_wear, 5.0))
-
-        total_score = round(
-            0.30 * colour_s + 0.25 * occ_s + 0.25 * wea_s + 0.20 * style_s + freshness * 0.4,
-            1,
-        )
-        total_score = min(99.4, total_score)
-
-        palette = []
-        seen_c = set()
-        for it in items:
-            if it.colour not in seen_c:
-                seen_c.add(it.colour)
-                palette.append({"name": it.colour, "hex": it.colour_hex})
-
         scored.append(
-            {
-                "outfit_name": _outfit_title(items, style, occasion),
-                "occasion": occasion,
-                "weather": weather,
-                "style": style,
-                "score": total_score,
-                "breakdown": {
-                    "colour_harmony": round(colour_s, 1),
-                    "occasion_fit": round(occ_s, 1),
-                    "weather_suitability": round(wea_s, 1),
-                    "style_coherence": round(style_s, 1),
-                },
-                "harmony_note": harmony_note,
-                "weather_advice": weather_advice,
-                "explanation": _build_explanation(
-                    items, occasion, weather, style, harmony_note, weather_advice
-                ),
-                "colour_palette": palette,
-                "items": items,
-            }
+            score_outfit_items(
+                items,
+                occasion=occasion,
+                weather=weather,
+                style=style,
+                preferred_colour=preferred_colour,
+                temp_c=temp_c,
+            )
         )
 
     scored.sort(key=lambda x: x["score"], reverse=True)
@@ -445,4 +463,117 @@ def generate_outfit_recommendations(
         "recommendations": selected,
         "message": f"Evaluated {len(scored)} outfit combinations from your wardrobe.",
         "total_candidates_evaluated": len(scored),
+    }
+
+
+def find_best_swap_candidates(
+    current_items: List[Clothing],
+    replace_clothing_id: int,
+    wardrobe: List[Clothing],
+    occasion: str = "Casual",
+    weather: str = "Sunny",
+    style: str = "Minimal",
+) -> List[Dict[str, Any]]:
+    """Find ranked alternative outfits by swapping one garment with same-category pieces."""
+    target = next((i for i in current_items if i.id == replace_clothing_id), None)
+    if not target:
+        return []
+
+    kept = [i for i in current_items if i.id != replace_clothing_id]
+    kept_ids = {i.id for i in kept}
+    alternatives = [
+        w
+        for w in wardrobe
+        if w.category == target.category and w.id != replace_clothing_id and w.id not in kept_ids
+    ]
+
+    results = []
+    for alt in alternatives:
+        new_items = kept + [alt]
+        scored = score_outfit_items(new_items, occasion=occasion, weather=weather, style=style)
+        scored["swapped_in"] = alt
+        scored["swapped_out"] = target
+        results.append(scored)
+
+    results.sort(key=lambda r: r["score"], reverse=True)
+    return results
+
+
+def generate_capsule_wardrobe(
+    wardrobe: List[Clothing],
+    days: int = 3,
+    occasions: Optional[List[str]] = None,
+    weather: str = "Sunny",
+    style: str = "Minimal",
+    temp_c: Optional[float] = None,
+) -> Dict[str, Any]:
+    """Select a minimal travel capsule (<=8 pieces) maximizing mix-and-match outfits."""
+    occ_list = occasions or ["Travel", "Casual"]
+    pool_outfits: List[Dict[str, Any]] = []
+    for occ in occ_list:
+        res = generate_outfit_recommendations(
+            wardrobe=wardrobe,
+            occasion=occ,
+            weather=weather,
+            style=style,
+            temp_c=temp_c,
+            limit=8,
+        )
+        pool_outfits.extend(res["recommendations"])
+
+    if not pool_outfits:
+        return {
+            "capsule_items": [],
+            "outfits": [],
+            "message": "Add at least Tops, Bottoms, and Shoes to build a travel capsule.",
+        }
+
+    # Greedily pick high-scoring outfits that reuse an overlapping compact set of items
+    max_pieces = min(max(5, days + 3), 9)
+    chosen_outfits: List[Dict[str, Any]] = []
+    capsule_map: Dict[int, Clothing] = {}
+    seen_sigs = set()
+
+    pool_outfits.sort(key=lambda o: o["score"], reverse=True)
+
+    for cand in pool_outfits:
+        sig = tuple(sorted(i.id for i in cand["items"]))
+        if sig in seen_sigs:
+            continue
+        new_ids = [i.id for i in cand["items"] if i.id not in capsule_map]
+        if len(capsule_map) + len(new_ids) <= max_pieces:
+            for item in cand["items"]:
+                capsule_map[item.id] = item
+            chosen_outfits.append(cand)
+            seen_sigs.add(sig)
+        if len(chosen_outfits) >= days:
+            break
+
+    # If still fewer outfits than days, allow outfits fully formed from chosen capsule_map
+    if len(chosen_outfits) < days and capsule_map:
+        capsule_items_list = list(capsule_map.values())
+        extra = generate_outfit_recommendations(
+            wardrobe=capsule_items_list,
+            occasion=occ_list[0],
+            weather=weather,
+            style=style,
+            temp_c=temp_c,
+            limit=days,
+        )["recommendations"]
+        for cand in extra:
+            sig = tuple(sorted(i.id for i in cand["items"]))
+            if sig not in seen_sigs:
+                chosen_outfits.append(cand)
+                seen_sigs.add(sig)
+            if len(chosen_outfits) >= days:
+                break
+
+    capsule_items = sorted(capsule_map.values(), key=lambda c: c.category)
+    return {
+        "capsule_items": capsule_items,
+        "outfits": chosen_outfits[:days],
+        "message": (
+            f"Packed {len(capsule_items)} versatile pieces creating {len(chosen_outfits[:days])} "
+            f"mix-and-match looks for {days} days."
+        ),
     }

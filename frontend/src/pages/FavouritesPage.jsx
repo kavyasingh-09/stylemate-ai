@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { CheckCircle2, Heart, Sparkles, Trash2, Wand2 } from "lucide-react";
-import { api } from "../services/api";
+import { api, resolveAssetUrl } from "../services/api";
 import { useToast } from "../hooks/useToast";
 import { OutfitSkeletonGrid } from "../components/SkeletonCard";
 import OutfitDetailModal from "../components/OutfitDetailModal";
@@ -140,7 +140,7 @@ export default function FavouritesPage() {
                       className="aspect-[3/4] rounded-2xl overflow-hidden bg-[#F1EFEA]"
                     >
                       <img
-                        src={item.image_url}
+                        src={resolveAssetUrl(item.image_url)}
                         alt={item.clothing_name}
                         className="w-full h-full object-cover"
                       />

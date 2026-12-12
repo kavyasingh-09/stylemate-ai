@@ -354,7 +354,97 @@ class WardrobeVisionPipeline:
             vec = vec / norm
         return [round(float(x), 5) for x in vec]
 
-    def analyze_image(self, image_path: Path) -> Dict[str, Any]:
+    def create_studio_cutout(
+        self, rgb: np.ndarray, init_mask: np.ndarray, output_path: Path
+    ) -> bool:
+        """Use OpenCV GrabCut + soft alpha feathering to produce a studio backdrop cutout."""
+        try:
+            h, w = rgb.shape[:2]
+            scale = min(1.0, 560.0 / max(h, w))
+            work_rgb = (
+                cv2.resize(rgb, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
+                if scale < 1.0
+                else rgb.copy()
+            )
+            wh, ww = work_rgb.shape[:2]
+            work_mask = (
+                cv2.resize(
+                    init_mask.astype(np.uint8),
+                    (ww, wh),
+                    interpolation=cv2.INTER_NEAREST,
+                ).astype(bool)
+                if scale < 1.0
+                else init_mask.copy()
+            )
+
+            # Prepare GrabCut trimap
+            gc_mask = np.full((wh, ww), cv2.GC_PR_BGD, dtype=np.uint8)
+            pad = max(3, min(wh, ww) // 24)
+            gc_mask[:pad, :] = cv2.GC_BGD
+            gc_mask[-pad:, :] = cv2.GC_BGD
+            gc_mask[:, :pad] = cv2.GC_BGD
+            gc_mask[:, -pad:] = cv2.GC_BGD
+            gc_mask[work_mask] = cv2.GC_PR_FGD
+
+            bgd_model = np.zeros((1, 65), np.float64)
+            fgd_model = np.zeros((1, 65), np.float64)
+            cv2.grabCut(
+                cv2.cvtColor(work_rgb, cv2.COLOR_RGB2BGR),
+                gc_mask,
+                None,
+                bgd_model,
+                fgd_model,
+                2,
+                cv2.GC_INIT_WITH_MASK,
+            )
+
+            fg = np.where((gc_mask == cv2.GC_FGD) | (gc_mask == cv2.GC_PR_FGD), 255, 0).astype(
+                np.uint8
+            )
+            fg_ratio = float(np.sum(fg > 0)) / float(wh * ww)
+            if fg_ratio < 0.05 or fg_ratio > 0.94:
+                fg = (work_mask.astype(np.uint8) * 255)
+
+            kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+            fg = cv2.morphologyEx(fg, cv2.MORPH_CLOSE, kernel)
+            alpha = cv2.GaussianBlur(fg, (5, 5), 0).astype(np.float32) / 255.0
+
+            # Crop to garment bounding box and place onto clean 480x600 studio canvas (#F1EFEA)
+            ys, xs = np.where(alpha > 0.2)
+            if len(ys) == 0 or len(xs) == 0:
+                return False
+            y1, y2 = int(ys.min()), int(ys.max()) + 1
+            x1, x2 = int(xs.min()), int(xs.max()) + 1
+            crop_rgb = work_rgb[y1:y2, x1:x2].astype(np.float32)
+            crop_alpha = alpha[y1:y2, x1:x2][..., None]
+
+            canvas_h, canvas_w = 600, 480
+            studio_bg = np.full((canvas_h, canvas_w, 3), [241, 239, 234], dtype=np.float32)
+
+            max_h, max_w = int(canvas_h * 0.80), int(canvas_w * 0.80)
+            ch, cw = crop_rgb.shape[:2]
+            fit_scale = min(max_w / max(cw, 1), max_h / max(ch, 1))
+            nh, nw = max(1, int(ch * fit_scale)), max(1, int(cw * fit_scale))
+
+            resized_rgb = cv2.resize(crop_rgb, (nw, nh), interpolation=cv2.INTER_AREA)
+            resized_alpha = cv2.resize(crop_alpha, (nw, nh), interpolation=cv2.INTER_AREA)[..., None]
+
+            top = (canvas_h - nh) // 2
+            left = (canvas_w - nw) // 2
+            roi = studio_bg[top : top + nh, left : left + nw]
+            blended = resized_rgb * resized_alpha + roi * (1.0 - resized_alpha)
+            studio_bg[top : top + nh, left : left + nw] = blended
+
+            out_bgr = cv2.cvtColor(np.clip(studio_bg, 0, 255).astype(np.uint8), cv2.COLOR_RGB2BGR)
+            ok, encoded = cv2.imencode(".png", out_bgr)
+            if ok:
+                output_path.write_bytes(encoded.tobytes())
+                return True
+        except Exception as exc:
+            logger.warning("Studio cutout generation skipped: %s", exc)
+        return False
+
+    def analyze_image(self, image_path: Path, generate_cutout: bool = False) -> Dict[str, Any]:
         """Run full CV + ML pipeline on an uploaded garment image."""
         raw = cv2.imdecode(np.fromfile(str(image_path), dtype=np.uint8), cv2.IMREAD_UNCHANGED)
         if raw is None:
@@ -363,6 +453,13 @@ class WardrobeVisionPipeline:
         rgb, mask = self._extract_foreground_mask(raw)
         colour_info = self.extract_dominant_colours(rgb, mask)
         cropped = self._crop_foreground(rgb, mask)
+
+        studio_filename = None
+        if generate_cutout:
+            cutout_name = f"studio_{image_path.stem}.png"
+            cutout_path = image_path.parent / cutout_name
+            if self.create_studio_cutout(rgb, mask, cutout_path):
+                studio_filename = cutout_name
 
         model_ready = self._ensure_model()
         embedding_vec: List[float]
@@ -416,6 +513,7 @@ class WardrobeVisionPipeline:
             "suggested_labels": suggested_labels[:4],
             "embedding": json.dumps(embedding_vec),
             "engine": pipeline_engine,
+            "studio_filename": studio_filename,
         }
 
 

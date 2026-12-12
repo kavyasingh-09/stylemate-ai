@@ -3,6 +3,7 @@ import { Link, NavLink, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   BarChart3,
+  Calendar,
   Heart,
   LogOut,
   Menu,
@@ -33,6 +34,7 @@ export default function Navbar() {
     { to: "/stylist", label: "AI Stylist", icon: Sparkles },
     ...(user
       ? [
+          { to: "/planner", label: "Planner", icon: Calendar },
           { to: "/favourites", label: "Favourites", icon: Heart },
           { to: "/analytics", label: "Analytics", icon: BarChart3 },
         ]

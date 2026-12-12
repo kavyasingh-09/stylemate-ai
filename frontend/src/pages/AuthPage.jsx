@@ -7,7 +7,7 @@ import { useToast } from "../hooks/useToast";
 import { STYLE_OPTIONS } from "../utils/constants";
 
 export default function AuthPage() {
-  const { login, register } = useAuth();
+  const { login, register, demoLogin } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -16,6 +16,7 @@ export default function AuthPage() {
   const [mode, setMode] = useState("login");
   const [showPass, setShowPass] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -195,13 +196,49 @@ export default function AuthPage() {
 
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || demoLoading}
             className="w-full py-3 rounded-full bg-[#242424] text-[#F8F7F4] text-sm font-medium hover:bg-[#383838] disabled:opacity-50 transition-all flex items-center justify-center gap-2 mt-2"
           >
             {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
             {mode === "login" ? "Sign In" : "Create Account"}
           </button>
         </form>
+
+        <div className="relative my-6">
+          <div className="absolute inset-0 flex items-center">
+            <div className="w-full border-t border-[#242424]/10" />
+          </div>
+          <div className="relative flex justify-center text-xs uppercase">
+            <span className="bg-white px-3 text-[#242424]/45 font-medium">
+              Instant Preview
+            </span>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          disabled={demoLoading || submitting}
+          onClick={async () => {
+            setDemoLoading(true);
+            try {
+              await demoLogin();
+              showToast("Signed in to the pre-seeded Guest Demo Studio!", "success");
+              navigate(redirectTo, { replace: true });
+            } catch (err) {
+              showToast(err.message || "Could not launch demo studio.", "error");
+            } finally {
+              setDemoLoading(false);
+            }
+          }}
+          className="w-full py-3 rounded-full bg-[#B9A7E8]/35 hover:bg-[#B9A7E8]/55 text-[#242424] text-sm font-semibold transition-all flex items-center justify-center gap-2 border border-[#7E66C4]/25"
+        >
+          {demoLoading ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : (
+            <Sparkles className="w-4 h-4 text-[#7E66C4]" />
+          )}
+          {demoLoading ? "Preparing Demo Wardrobe..." : "Try Live Demo (1-Click Guest)"}
+        </button>
       </motion.div>
     </div>
   );

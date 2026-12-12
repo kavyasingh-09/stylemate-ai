@@ -11,7 +11,7 @@ import {
   Trash2,
   Wand2,
 } from "lucide-react";
-import { api } from "../services/api";
+import { api, resolveAssetUrl } from "../services/api";
 import { useToast } from "../hooks/useToast";
 import { WardrobeSkeletonGrid } from "../components/SkeletonCard";
 import UploadGarmentModal from "../components/UploadGarmentModal";
@@ -260,7 +260,7 @@ export default function WardrobePage() {
                   className="relative aspect-[4/5] bg-[#F1EFEA] overflow-hidden cursor-pointer"
                 >
                   <img
-                    src={item.image_url}
+                    src={resolveAssetUrl(item.image_url)}
                     alt={item.clothing_name}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />

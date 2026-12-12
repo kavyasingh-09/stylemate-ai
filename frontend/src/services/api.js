@@ -1,4 +1,14 @@
-const API_BASE = "/api";
+const BACKEND_ORIGIN = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+const API_BASE = `${BACKEND_ORIGIN}/api`;
+
+export function resolveAssetUrl(path) {
+  if (!path) return "";
+  if (path.startsWith("http://") || path.startsWith("https://") || path.startsWith("blob:")) {
+    return path;
+  }
+  const clean = path.startsWith("/") ? path : `/${path}`;
+  return `${BACKEND_ORIGIN}${clean}`;
+}
 
 export function getToken() {
   return localStorage.getItem("stylemate_token");
@@ -54,6 +64,7 @@ export const api = {
     request("/auth/register", { method: "POST", body: JSON.stringify(payload) }),
   login: (payload) =>
     request("/auth/login", { method: "POST", body: JSON.stringify(payload) }),
+  demoLogin: () => request("/auth/demo", { method: "POST" }),
   me: () => request("/auth/me"),
   updateProfile: (payload) =>
     request("/auth/profile", { method: "PUT", body: JSON.stringify(payload) }),
@@ -89,6 +100,16 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  generateCapsule: (payload) =>
+    request("/outfits/capsule", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  swapOutfitItem: (outfitId, payload) =>
+    request(`/outfits/${outfitId}/swap`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   listOutfits: () => request("/outfits"),
   getOutfitDetail: (id) => request(`/outfits/${id}`),
   saveFavourite: (id) =>
@@ -106,4 +127,14 @@ export const api = {
 
   // Analytics
   getAnalytics: () => request("/analytics"),
+
+  // Weekly Planner
+  getPlanner: (city) => {
+    const query = city ? `?city=${encodeURIComponent(city)}` : "";
+    return request(`/planner${query}`);
+  },
+  assignPlan: (payload) =>
+    request("/planner", { method: "POST", body: JSON.stringify(payload) }),
+  removePlan: (planDate) =>
+    request(`/planner/${encodeURIComponent(planDate)}`, { method: "DELETE" }),
 };

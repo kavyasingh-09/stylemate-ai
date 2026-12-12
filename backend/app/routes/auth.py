@@ -117,3 +117,79 @@ def update_profile(
 @router.post("/logout")
 def logout():
     return {"message": "Logged out successfully."}
+
+
+@router.post("/demo")
+def demo_guest_login(db: Session = Depends(get_db)):
+    """One-click guest demo session with a pre-seeded AI-analyzed wardrobe and looks."""
+    import json
+    from datetime import datetime, timedelta
+    from app.ai.recommender import generate_outfit_recommendations
+    from app.models.tables import Outfit, OutfitItem, PlannedOutfit
+    from app.services.seed_service import seed_starter_wardrobe
+
+    demo_email = "demo@stylemate.ai"
+    user = db.query(User).filter(User.email == demo_email).first()
+    if not user:
+        user = User(
+            name="Guest Stylist",
+            email=demo_email,
+            password_hash=hash_password("stylemate-demo-guest"),
+            style_preference="Minimal",
+            default_city="London",
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
+    wardrobe_items = db.query(Clothing).filter(Clothing.user_id == user.id).all()
+    if len(wardrobe_items) == 0:
+        wardrobe_items = seed_starter_wardrobe(db, user.id)
+
+    existing_outfits = db.query(Outfit).filter(Outfit.user_id == user.id).all()
+    if len(existing_outfits) == 0 and wardrobe_items:
+        rec_res = generate_outfit_recommendations(
+            wardrobe=wardrobe_items,
+            occasion="College",
+            weather="Cloudy",
+            style="Minimal",
+            limit=3,
+        )
+        created_outfits = []
+        for rec in rec_res.get("recommendations", []):
+            outfit = Outfit(
+                user_id=user.id,
+                outfit_name=rec["outfit_name"],
+                occasion=rec["occasion"],
+                weather=rec["weather"],
+                style=rec["style"],
+                score=rec["score"],
+                explanation=rec["explanation"],
+                colour_palette=json.dumps(rec["colour_palette"]),
+            )
+            db.add(outfit)
+            db.flush()
+            for cloth in rec["items"]:
+                db.add(OutfitItem(outfit_id=outfit.id, clothing_id=cloth.id))
+            created_outfits.append(outfit)
+
+        if created_outfits:
+            db.add(Favourite(user_id=user.id, outfit_id=created_outfits[0].id))
+            today = datetime.now().date()
+            for idx, out in enumerate(created_outfits[:2]):
+                db.add(
+                    PlannedOutfit(
+                        user_id=user.id,
+                        outfit_id=out.id,
+                        plan_date=(today + timedelta(days=idx)).isoformat(),
+                        note="Demo planned look",
+                    )
+                )
+        db.commit()
+
+    token = create_access_token(user.id, user.email)
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": _serialize_user(user, db),
+    }

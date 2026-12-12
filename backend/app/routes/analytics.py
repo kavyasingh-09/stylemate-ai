@@ -97,6 +97,62 @@ def get_wardrobe_analytics(
     covered_cats = sum(1 for c in VALID_CATEGORIES if cat_counter.get(c, 0) > 0)
     readiness = min(100, round((covered_cats / 5.0) * 60 + min(len(items), 12) / 12.0 * 40))
 
+    # Wardrobe Gap Analysis
+    wardrobe_gaps = []
+    if cat_counter.get("Tops", 0) < 2:
+        wardrobe_gaps.append({
+            "title": "Add More Versatile Tops",
+            "priority": "High",
+            "detail": "Having at least 2–3 neutral or everyday tops multiplies your bottom & outerwear pairings.",
+            "suggestion": "White Shirt or Charcoal Tee",
+        })
+    if cat_counter.get("Bottoms", 0) < 2 and cat_counter.get("Dresses", 0) == 0:
+        wardrobe_gaps.append({
+            "title": "Low Bottoms Coverage",
+            "priority": "High",
+            "detail": "Add tailored trousers or classic denim jeans to unlock daily casual and college outfits.",
+            "suggestion": "Black Denim or Navy Trousers",
+        })
+    if cat_counter.get("Outerwear", 0) == 0:
+        wardrobe_gaps.append({
+            "title": "Missing Cold & Rainy Outerwear",
+            "priority": "High",
+            "detail": "No Outerwear detected — adding a neutral coat or cardigan prepares your closet for Cold and Rainy forecasts.",
+            "suggestion": "Beige Trench Coat or Knit Cardigan",
+        })
+    if cat_counter.get("Shoes", 0) == 0:
+        wardrobe_gaps.append({
+            "title": "No Footwear Cataloged",
+            "priority": "High",
+            "detail": "Upload everyday sneakers or loafers so outfits include complete head-to-toe recommendations.",
+            "suggestion": "White Sneakers or Brown Loafers",
+        })
+    elif not any("formal" in (i.occasion or "").lower() for i in items if i.category == "Shoes"):
+        wardrobe_gaps.append({
+            "title": "Formal Footwear Opportunity",
+            "priority": "Medium",
+            "detail": "Your shoe rack leans casual — adding loafers or ankle boots will boost Formal and Date scores.",
+            "suggestion": "Classic Leather Loafers",
+        })
+
+    neutral_names = {"Black", "White", "Ivory", "Charcoal", "Grey", "Navy", "Beige", "Camel", "Denim"}
+    neutral_count = sum(1 for i in items if i.colour in neutral_names)
+    if items and (neutral_count / len(items)) < 0.45:
+        wardrobe_gaps.append({
+            "title": "Balance Accent Shades with Neutrals",
+            "priority": "Medium",
+            "detail": "Less than 45% of your pieces are anchor neutrals. Adding white, black, or beige staples increases colour harmony.",
+            "suggestion": "Ivory Top or Beige Trousers",
+        })
+
+    if not wardrobe_gaps and items:
+        wardrobe_gaps.append({
+            "title": "Well-Balanced Capsule Closet",
+            "priority": "Good",
+            "detail": "You cover core categories, weather layering, and neutral anchors. Try adding statement accessories for extra variety.",
+            "suggestion": "Structured Tote or Minimal Watch",
+        })
+
     return {
         "total_items": len(items),
         "total_outfits": len(outfits),
@@ -107,4 +163,5 @@ def get_wardrobe_analytics(
         "season_distribution": season_distribution,
         "most_frequently_used": most_frequently_used,
         "popular_combinations": popular_combinations,
+        "wardrobe_gaps": wardrobe_gaps,
     }

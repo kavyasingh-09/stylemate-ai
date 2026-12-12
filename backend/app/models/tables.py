@@ -37,6 +37,9 @@ class User(Base):
     favourites = relationship(
         "Favourite", back_populates="user", cascade="all, delete-orphan"
     )
+    planned_outfits = relationship(
+        "PlannedOutfit", back_populates="user", cascade="all, delete-orphan"
+    )
 
 
 class Clothing(Base):
@@ -85,6 +88,9 @@ class Outfit(Base):
     favourites = relationship(
         "Favourite", back_populates="outfit", cascade="all, delete-orphan"
     )
+    planned_outfits = relationship(
+        "PlannedOutfit", back_populates="outfit", cascade="all, delete-orphan"
+    )
 
 
 class OutfitItem(Base):
@@ -108,3 +114,17 @@ class Favourite(Base):
 
     user = relationship("User", back_populates="favourites")
     outfit = relationship("Outfit", back_populates="favourites")
+
+
+class PlannedOutfit(Base):
+    __tablename__ = "planned_outfits"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    outfit_id = Column(Integer, ForeignKey("outfits.id", ondelete="CASCADE"), nullable=False, index=True)
+    plan_date = Column(String(20), nullable=False, index=True)  # YYYY-MM-DD
+    note = Column(String(200), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    user = relationship("User", back_populates="planned_outfits")
+    outfit = relationship("Outfit", back_populates="planned_outfits")

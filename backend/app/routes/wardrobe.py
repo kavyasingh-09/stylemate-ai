@@ -83,18 +83,26 @@ def analyze_clothing_image(
     image: UploadFile = File(...),
     current_user: User = Depends(get_current_user),
 ):
-    """Run pretrained MobileNetV2 + OpenCV + KMeans analysis before saving."""
+    """Run pretrained MobileNetV2 + OpenCV + KMeans analysis and studio cutout before saving."""
     full_path, rel_path = _save_upload_file(image, current_user.id)
     try:
-        analysis = vision_pipeline.analyze_image(full_path)
+        analysis = vision_pipeline.analyze_image(full_path, generate_cutout=True)
     except Exception as exc:
         if full_path.exists():
             full_path.unlink(missing_ok=True)
         raise HTTPException(status_code=400, detail=f"Image analysis failed: {exc}")
 
+    studio_rel = None
+    if analysis.get("studio_filename"):
+        studio_rel = f"uploads/user_{current_user.id}/{analysis['studio_filename']}"
+
     return {
-        "temp_image_path": rel_path,
-        "preview_url": f"/{rel_path}",
+        "temp_image_path": studio_rel or rel_path,
+        "preview_url": f"/{studio_rel or rel_path}",
+        "original_image_path": rel_path,
+        "original_preview_url": f"/{rel_path}",
+        "studio_image_path": studio_rel,
+        "studio_preview_url": f"/{studio_rel}" if studio_rel else None,
         **analysis,
     }
 

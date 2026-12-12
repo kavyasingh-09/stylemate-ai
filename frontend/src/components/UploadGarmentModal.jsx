@@ -10,7 +10,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { api } from "../services/api";
+import { api, resolveAssetUrl } from "../services/api";
 import { useToast } from "../hooks/useToast";
 import { CATEGORIES, COLOURS, OCCASIONS, SEASONS } from "../utils/constants";
 
@@ -21,6 +21,7 @@ export default function UploadGarmentModal({ isOpen, onClose, onSaved }) {
   const [analyzing, setAnalyzing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [analysis, setAnalysis] = useState(null);
+  const [useCutout, setUseCutout] = useState(true);
 
   const [form, setForm] = useState({
     clothing_name: "",
@@ -39,6 +40,7 @@ export default function UploadGarmentModal({ isOpen, onClose, onSaved }) {
     setAnalyzing(false);
     setSaving(false);
     setAnalysis(null);
+    setUseCutout(true);
     setForm({
       clothing_name: "",
       category: "Tops",
@@ -71,6 +73,10 @@ export default function UploadGarmentModal({ isOpen, onClose, onSaved }) {
     try {
       const res = await api.analyzeImage(selectedFile);
       setAnalysis(res);
+      setUseCutout(Boolean(res.studio_preview_url));
+      if (res.studio_preview_url) {
+        setPreviewUrl(resolveAssetUrl(res.studio_preview_url));
+      }
       setForm({
         clothing_name: res.clothing_name || "",
         category: res.category || "Tops",
@@ -137,7 +143,11 @@ export default function UploadGarmentModal({ isOpen, onClose, onSaved }) {
       fd.append("occasion", form.occasion);
 
       if (analysis?.temp_image_path) {
-        fd.append("temp_image_path", analysis.temp_image_path);
+        const chosenPath =
+          useCutout && analysis.studio_image_path
+            ? analysis.studio_image_path
+            : analysis.original_image_path || analysis.temp_image_path;
+        fd.append("temp_image_path", chosenPath);
         fd.append("ai_labels", JSON.stringify(analysis.ai_labels || []));
         fd.append("embedding", analysis.embedding || "");
       } else if (file) {
@@ -235,6 +245,39 @@ export default function UploadGarmentModal({ isOpen, onClose, onSaved }) {
                     )}
                   </div>
                 </label>
+
+                {analysis?.studio_preview_url && !analyzing && (
+                  <div className="grid grid-cols-2 p-1 rounded-full bg-white border border-[#242424]/10 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUseCutout(true);
+                        setPreviewUrl(resolveAssetUrl(analysis.studio_preview_url));
+                      }}
+                      className={`py-1.5 rounded-full font-semibold transition-all ${
+                        useCutout
+                          ? "bg-[#242424] text-[#F8F7F4]"
+                          : "text-[#242424]/65"
+                      }`}
+                    >
+                      Studio Cutout
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUseCutout(false);
+                        setPreviewUrl(resolveAssetUrl(analysis.original_preview_url));
+                      }}
+                      className={`py-1.5 rounded-full font-semibold transition-all ${
+                        !useCutout
+                          ? "bg-[#242424] text-[#F8F7F4]"
+                          : "text-[#242424]/65"
+                      }`}
+                    >
+                      Original Photo
+                    </button>
+                  </div>
+                )}
 
                 {/* AI Output Card */}
                 {analysis && !analyzing && (

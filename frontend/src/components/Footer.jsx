@@ -39,6 +39,11 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
+                <Link to="/planner" className="hover:text-[#242424] transition-colors">
+                  Weekly Planner
+                </Link>
+              </li>
+              <li>
                 <Link to="/favourites" className="hover:text-[#242424] transition-colors">
                   Saved Favourites
                 </Link>

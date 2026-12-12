@@ -13,15 +13,17 @@ import {
   YAxis,
 } from "recharts";
 import {
+  AlertTriangle,
   Award,
   BarChart3,
+  CheckCircle2,
   Heart,
   Palette,
   Shirt,
   Sparkles,
   TrendingUp,
 } from "lucide-react";
-import { api } from "../services/api";
+import { api, resolveAssetUrl } from "../services/api";
 import { useToast } from "../hooks/useToast";
 
 const PIE_FALLBACK = ["#242424", "#B9A7E8", "#D6C4A8", "#7E66C4", "#687244", "#8C9096"];
@@ -236,7 +238,7 @@ export default function AnalyticsPage() {
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <img
-                        src={item.image_url}
+                        src={resolveAssetUrl(item.image_url)}
                         alt={item.clothing_name}
                         className="w-12 h-14 rounded-xl object-cover shrink-0"
                       />
@@ -303,7 +305,7 @@ export default function AnalyticsPage() {
                         {combo.items.map((it) => (
                           <img
                             key={it.id}
-                            src={it.image_url}
+                            src={resolveAssetUrl(it.image_url)}
                             alt={it.clothing_name}
                             title={it.clothing_name}
                             className="w-12 h-14 rounded-xl object-cover border border-white"
@@ -316,6 +318,71 @@ export default function AnalyticsPage() {
               )}
             </div>
           </div>
+
+          {/* Wardrobe Gap Insights */}
+          {data.wardrobe_gaps && data.wardrobe_gaps.length > 0 && (
+            <div className="rounded-3xl bg-white border border-[#242424]/8 p-6 soft-shadow space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-semibold flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 text-[#7E66C4]" />
+                    Wardrobe Gap Insights & Capsule Recommendations
+                  </h2>
+                  <p className="text-xs text-[#242424]/55 mt-0.5">
+                    Actionable suggestions to unlock more outfit combinations across all weather conditions
+                  </p>
+                </div>
+                <Link
+                  to="/wardrobe"
+                  className="text-xs font-semibold text-[#7E66C4] hover:text-[#242424]"
+                >
+                  Add Pieces →
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {data.wardrobe_gaps.map((gap) => {
+                  const badgeStyle =
+                    gap.priority === "High"
+                      ? "bg-rose-50 text-rose-700 border-rose-200"
+                      : gap.priority === "Medium"
+                      ? "bg-amber-50 text-amber-800 border-amber-200"
+                      : "bg-emerald-50 text-emerald-700 border-emerald-200";
+                  return (
+                    <div
+                      key={gap.title}
+                      className="rounded-2xl bg-[#F8F7F4] border border-[#242424]/8 p-4 space-y-2.5 flex flex-col justify-between"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${badgeStyle}`}
+                          >
+                            {gap.priority === "Good" ? "Optimal" : `${gap.priority} Impact`}
+                          </span>
+                          {gap.priority === "Good" && (
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                          )}
+                        </div>
+                        <h3 className="text-sm font-semibold text-[#242424]">
+                          {gap.title}
+                        </h3>
+                        <p className="text-xs text-[#242424]/70 leading-relaxed">
+                          {gap.detail}
+                        </p>
+                      </div>
+                      <div className="pt-2 border-t border-[#242424]/8 text-[11px]">
+                        <span className="text-[#242424]/50">Recommended addition: </span>
+                        <span className="font-semibold text-[#242424]">
+                          {gap.suggestion}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </>
       )}
     </div>
