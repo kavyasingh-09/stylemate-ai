@@ -92,7 +92,11 @@ python -m venv .venv
 # Windows PowerShell: .\.venv\Scripts\Activate.ps1
 # macOS / Linux:      source .venv/bin/activate
 pip install -r requirements.txt
-copy .env.example .env   # Optional: add OPENWEATHER_API_KEY
+# macOS / Linux:
+cp .env.example .env
+# Windows Command Prompt:
+copy .env.example .env
+# Optional: add OPENWEATHER_API_KEY to .env
 python run.py
 ```
 Backend runs at `http://127.0.0.1:8000` (Swagger docs at `http://127.0.0.1:8000/docs`).
