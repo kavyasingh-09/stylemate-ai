@@ -341,6 +341,8 @@ def generate_outfit_recommendations(
     preferred_colour: Optional[str] = None,
     temp_c: Optional[float] = None,
     limit: int = 6,
+    description: Optional[str] = None,
+    exclude_signatures: Optional[set] = None,
 ) -> Dict[str, Any]:
     """Generate and rank personalized outfit combinations from the user's wardrobe."""
     by_cat: Dict[str, List[Clothing]] = {
@@ -415,23 +417,37 @@ def generate_outfit_recommendations(
 
     scored: List[Dict[str, Any]] = []
     seen_signatures = set()
+    desc_tokens = [
+        tok.strip().lower()
+        for tok in (description or "").replace(",", " ").split()
+        if len(tok.strip()) >= 3
+    ]
 
     for items in candidates:
         sig = tuple(sorted(i.id for i in items))
         if sig in seen_signatures:
             continue
+        if exclude_signatures and sig in exclude_signatures:
+            continue
         seen_signatures.add(sig)
 
-        scored.append(
-            score_outfit_items(
-                items,
-                occasion=occasion,
-                weather=weather,
-                style=style,
-                preferred_colour=preferred_colour,
-                temp_c=temp_c,
-            )
+        rec = score_outfit_items(
+            items,
+            occasion=occasion,
+            weather=weather,
+            style=style,
+            preferred_colour=preferred_colour,
+            temp_c=temp_c,
         )
+        if desc_tokens:
+            blob = " ".join(
+                f"{i.clothing_name} {i.clothing_type} {i.colour} {i.occasion} {i.season}".lower()
+                for i in items
+            )
+            hits = sum(1 for tok in desc_tokens if tok in blob)
+            if hits > 0:
+                rec["score"] = round(min(99.6, rec["score"] + min(6.0, hits * 2.2)), 1)
+        scored.append(rec)
 
     scored.sort(key=lambda x: x["score"], reverse=True)
 

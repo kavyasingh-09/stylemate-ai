@@ -1,3 +1,19 @@
-from app.models.tables import User, Clothing, Outfit, OutfitItem, Favourite, PlannedOutfit
+from app.models.tables import (
+    Clothing,
+    Favourite,
+    MoodboardItem,
+    Outfit,
+    OutfitItem,
+    PlannedOutfit,
+    User,
+)
 
-__all__ = ["User", "Clothing", "Outfit", "OutfitItem", "Favourite", "PlannedOutfit"]
+__all__ = [
+    "User",
+    "Clothing",
+    "Outfit",
+    "OutfitItem",
+    "Favourite",
+    "PlannedOutfit",
+    "MoodboardItem",
+]

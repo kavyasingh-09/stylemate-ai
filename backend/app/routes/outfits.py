@@ -9,6 +9,7 @@ from app.ai.recommender import (
     find_best_swap_candidates,
     generate_capsule_wardrobe,
     generate_outfit_recommendations,
+    score_outfit_items,
 )
 from app.database import get_db
 from app.models.tables import Clothing, Favourite, Outfit, OutfitItem, User
@@ -27,6 +28,17 @@ class GenerateOutfitsRequest(BaseModel):
     city: Optional[str] = Field(default=None, max_length=100)
     use_live_weather: bool = Field(default=False)
     limit: int = Field(default=6, ge=1, le=12)
+    description: Optional[str] = Field(default=None, max_length=250)
+    exclude_outfit_ids: List[int] = Field(default_factory=list)
+
+
+class CustomOutfitRequest(BaseModel):
+    item_ids: List[int] = Field(..., min_length=1, max_length=8)
+    outfit_name: Optional[str] = Field(default=None, max_length=180)
+    occasion: str = Field(default="Casual", max_length=60)
+    weather: str = Field(default="Sunny", max_length=60)
+    style: str = Field(default="Minimal", max_length=60)
+    save_to_favourites: bool = Field(default=False)
 
 
 class CapsuleRequest(BaseModel):
@@ -88,6 +100,17 @@ def generate_outfits(
         active_weather = weather_context["weather_category"]
         temp_c = weather_context["temperature_c"]
 
+    exclude_sigs: set = set()
+    if payload.exclude_outfit_ids:
+        prev_outfits = (
+            db.query(Outfit)
+            .options(joinedload(Outfit.items))
+            .filter(Outfit.user_id == current_user.id, Outfit.id.in_(payload.exclude_outfit_ids))
+            .all()
+        )
+        for po in prev_outfits:
+            exclude_sigs.add(tuple(sorted(l.clothing_id for l in po.items)))
+
     result = generate_outfit_recommendations(
         wardrobe=wardrobe,
         occasion=payload.occasion,
@@ -96,6 +119,8 @@ def generate_outfits(
         preferred_colour=payload.preferred_colour,
         temp_c=temp_c,
         limit=payload.limit,
+        description=payload.description,
+        exclude_signatures=exclude_sigs if exclude_sigs else None,
     )
 
     if not result["recommendations"]:
@@ -270,6 +295,57 @@ def build_capsule_packing(
         "message": cap["message"],
         "weather_context": weather_context,
     }
+
+
+@router.post("/custom", status_code=status.HTTP_201_CREATED)
+def create_custom_outfit(
+    payload: CustomOutfitRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    items = (
+        db.query(Clothing)
+        .filter(Clothing.user_id == current_user.id, Clothing.id.in_(payload.item_ids))
+        .all()
+    )
+    if not items:
+        raise HTTPException(status_code=400, detail="Please select at least one valid wardrobe item.")
+
+    scored = score_outfit_items(
+        items,
+        occasion=payload.occasion,
+        weather=payload.weather,
+        style=payload.style,
+    )
+    title = (payload.outfit_name or "").strip() or f"Studio Mix: {scored['outfit_name']}"
+    outfit = Outfit(
+        user_id=current_user.id,
+        outfit_name=title,
+        occasion=payload.occasion,
+        weather=payload.weather,
+        style=payload.style,
+        score=scored["score"],
+        explanation=scored["explanation"],
+        colour_palette=json.dumps(scored["colour_palette"]),
+    )
+    db.add(outfit)
+    db.flush()
+    for cloth in items:
+        db.add(OutfitItem(outfit_id=outfit.id, clothing_id=cloth.id))
+    if payload.save_to_favourites:
+        db.add(Favourite(user_id=current_user.id, outfit_id=outfit.id))
+    db.commit()
+
+    fav_ids = _user_favourite_outfit_ids(db, current_user.id)
+    loaded = (
+        db.query(Outfit)
+        .options(joinedload(Outfit.items).joinedload(OutfitItem.clothing))
+        .filter(Outfit.id == outfit.id)
+        .first()
+    )
+    serialized = _serialize_outfit(loaded, fav_ids)
+    serialized["breakdown"] = scored["breakdown"]
+    return {"outfit": serialized, "message": f"Saved custom outfit \"{title}\"."}
 
 
 @router.get("/{outfit_id}")

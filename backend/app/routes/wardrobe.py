@@ -41,6 +41,7 @@ def serialize_clothing(item: Clothing) -> dict:
         "occasion": item.occasion,
         "ai_labels": labels,
         "wear_count": item.wear_count,
+        "is_favourite": bool(getattr(item, "is_favourite", False)),
         "created_at": item.created_at.isoformat() if item.created_at else None,
     }
 
@@ -184,6 +185,8 @@ def list_wardrobe(
     category: Optional[str] = Query(default=None),
     colour: Optional[str] = Query(default=None),
     season: Optional[str] = Query(default=None),
+    sort: Optional[str] = Query(default="newest"),
+    favourites_only: bool = Query(default=False),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -207,6 +210,8 @@ def list_wardrobe(
         filtered = [i for i in filtered if i.colour.lower() == colour.lower()]
     if season and season != "All":
         filtered = [i for i in filtered if i.season.lower() == season.lower()]
+    if favourites_only:
+        filtered = [i for i in filtered if bool(getattr(i, "is_favourite", False))]
     if search:
         q = search.strip().lower()
         filtered = [
@@ -218,6 +223,13 @@ def list_wardrobe(
             or q in i.occasion.lower()
             or q in i.category.lower()
         ]
+
+    if sort == "most_worn":
+        filtered = sorted(filtered, key=lambda i: (i.wear_count or 0), reverse=True)
+    elif sort == "name":
+        filtered = sorted(filtered, key=lambda i: i.clothing_name.lower())
+    elif sort == "oldest":
+        filtered = sorted(filtered, key=lambda i: i.created_at or 0)
 
     return {
         "items": [serialize_clothing(i) for i in filtered],
@@ -324,6 +336,30 @@ def update_clothing_item(
     db.commit()
     db.refresh(item)
     return {"item": serialize_clothing(item), "message": "Wardrobe piece updated."}
+
+
+@router.patch("/{item_id}/favourite")
+def toggle_clothing_favourite(
+    item_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    item = (
+        db.query(Clothing)
+        .filter(Clothing.id == item_id, Clothing.user_id == current_user.id)
+        .first()
+    )
+    if not item:
+        raise HTTPException(status_code=404, detail="Clothing item not found.")
+
+    item.is_favourite = not bool(getattr(item, "is_favourite", False))
+    db.commit()
+    db.refresh(item)
+    return {
+        "item": serialize_clothing(item),
+        "is_favourite": item.is_favourite,
+        "message": "Added to favourite pieces." if item.is_favourite else "Removed from favourite pieces.",
+    }
 
 
 @router.delete("/{item_id}")

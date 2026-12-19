@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from sqlalchemy import (
+    Boolean,
     Column,
     DateTime,
     Float,
@@ -40,6 +41,9 @@ class User(Base):
     planned_outfits = relationship(
         "PlannedOutfit", back_populates="user", cascade="all, delete-orphan"
     )
+    moodboard_items = relationship(
+        "MoodboardItem", back_populates="user", cascade="all, delete-orphan"
+    )
 
 
 class Clothing(Base):
@@ -59,6 +63,7 @@ class Clothing(Base):
     ai_labels = Column(Text, nullable=True)  # JSON string of detected predictions
     embedding = Column(Text, nullable=True)  # JSON string of normalized feature vector
     wear_count = Column(Integer, default=0, nullable=False)
+    is_favourite = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     owner = relationship("User", back_populates="clothing_items")
@@ -128,3 +133,21 @@ class PlannedOutfit(Base):
 
     user = relationship("User", back_populates="planned_outfits")
     outfit = relationship("Outfit", back_populates="planned_outfits")
+
+
+class MoodboardItem(Base):
+    __tablename__ = "moodboard_items"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = Column(String(160), nullable=False)
+    image_url = Column(String(500), nullable=True)
+    category = Column(String(60), default="Outfit", nullable=False)
+    collection_name = Column(String(80), default="Minimal", nullable=False)
+    palette_json = Column(Text, nullable=True)
+    note = Column(Text, nullable=True)
+    aspect_ratio = Column(String(20), default="portrait", nullable=False)
+    is_saved = Column(Boolean, default=True, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    user = relationship("User", back_populates="moodboard_items")
