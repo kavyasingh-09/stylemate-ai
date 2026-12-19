@@ -5,83 +5,154 @@ import { AuthProvider } from "./hooks/useAuth";
 import { ToastProvider } from "./hooks/useToast";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
+import StudioLayout from "./components/StudioLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
+import FloatingAssistant from "./components/FloatingAssistant";
+
 import LandingPage from "./pages/LandingPage";
 import AuthPage from "./pages/AuthPage";
+import AboutPage from "./pages/AboutPage";
+import DashboardPage from "./pages/DashboardPage";
 import WardrobePage from "./pages/WardrobePage";
 import AIStylistPage from "./pages/AIStylistPage";
+import MixMatchPage from "./pages/MixMatchPage";
+import MoodboardPage from "./pages/MoodboardPage";
+import PlannerPage from "./pages/PlannerPage";
 import FavouritesPage from "./pages/FavouritesPage";
 import AnalyticsPage from "./pages/AnalyticsPage";
 import ProfilePage from "./pages/ProfilePage";
-import AboutPage from "./pages/AboutPage";
-import PlannerPage from "./pages/PlannerPage";
+
+function PublicShell({ children }) {
+  return (
+    <div className="min-h-screen flex flex-col bg-[#F8F6F1] text-[#252525]">
+      <Navbar />
+      <main className="flex-1">{children}</main>
+      <Footer />
+    </div>
+  );
+}
+
+function StudioRoute({ children }) {
+  return (
+    <ProtectedRoute>
+      <StudioLayout>{children}</StudioLayout>
+    </ProtectedRoute>
+  );
+}
 
 function AnimatedRoutes() {
   const location = useLocation();
   return (
     <AnimatePresence mode="wait">
-      <motion.main
+      <motion.div
         key={location.pathname}
-        initial={{ opacity: 0, y: 8 }}
+        initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -6 }}
-        transition={{ duration: 0.2 }}
-        className="flex-1"
+        exit={{ opacity: 0, y: -4 }}
+        transition={{ duration: 0.18 }}
       >
         <Routes location={location}>
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/auth" element={<AuthPage />} />
-          <Route path="/about" element={<AboutPage />} />
+          {/* Public Editorial Pages */}
+          <Route
+            path="/"
+            element={
+              <PublicShell>
+                <LandingPage />
+              </PublicShell>
+            }
+          />
+          <Route
+            path="/auth"
+            element={
+              <PublicShell>
+                <AuthPage />
+              </PublicShell>
+            }
+          />
+          <Route
+            path="/about"
+            element={
+              <PublicShell>
+                <AboutPage />
+              </PublicShell>
+            }
+          />
+
+          {/* Authenticated Studio Pages with Left Sidebar */}
+          <Route
+            path="/dashboard"
+            element={
+              <StudioRoute>
+                <DashboardPage />
+              </StudioRoute>
+            }
+          />
           <Route
             path="/wardrobe"
             element={
-              <ProtectedRoute>
+              <StudioRoute>
                 <WardrobePage />
-              </ProtectedRoute>
+              </StudioRoute>
             }
           />
           <Route
             path="/stylist"
             element={
-              <ProtectedRoute>
+              <StudioRoute>
                 <AIStylistPage />
-              </ProtectedRoute>
+              </StudioRoute>
             }
           />
           <Route
-            path="/favourites"
+            path="/mix-match"
             element={
-              <ProtectedRoute>
-                <FavouritesPage />
-              </ProtectedRoute>
+              <StudioRoute>
+                <MixMatchPage />
+              </StudioRoute>
+            }
+          />
+          <Route
+            path="/moodboard"
+            element={
+              <StudioRoute>
+                <MoodboardPage />
+              </StudioRoute>
             }
           />
           <Route
             path="/planner"
             element={
-              <ProtectedRoute>
+              <StudioRoute>
                 <PlannerPage />
-              </ProtectedRoute>
+              </StudioRoute>
+            }
+          />
+          <Route
+            path="/favourites"
+            element={
+              <StudioRoute>
+                <FavouritesPage />
+              </StudioRoute>
             }
           />
           <Route
             path="/analytics"
             element={
-              <ProtectedRoute>
+              <StudioRoute>
                 <AnalyticsPage />
-              </ProtectedRoute>
+              </StudioRoute>
             }
           />
           <Route
             path="/profile"
             element={
-              <ProtectedRoute>
+              <StudioRoute>
                 <ProfilePage />
-              </ProtectedRoute>
+              </StudioRoute>
             }
           />
         </Routes>
-      </motion.main>
+      </motion.div>
     </AnimatePresence>
   );
 }
@@ -91,11 +162,8 @@ export default function App() {
     <BrowserRouter>
       <ToastProvider>
         <AuthProvider>
-          <div className="min-h-screen flex flex-col bg-[#F8F7F4] text-[#242424]">
-            <Navbar />
-            <AnimatedRoutes />
-            <Footer />
-          </div>
+          <AnimatedRoutes />
+          <FloatingAssistant />
         </AuthProvider>
       </ToastProvider>
     </BrowserRouter>

@@ -4,83 +4,106 @@ import { Sparkles } from "lucide-react";
 
 export default function Footer() {
   return (
-    <footer className="border-t border-[#242424]/10 bg-[#F1EFEA]/70 mt-20">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-          <div className="md:col-span-2 space-y-3">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-[#242424] flex items-center justify-center">
-                <Sparkles className="w-4 h-4 text-[#B9A7E8]" />
+    <footer className="border-t border-[#E8E3DA] bg-[#EEE9DF]/55">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
+          <div className="md:col-span-5 space-y-4">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-[#252525] flex items-center justify-center">
+                <Sparkles className="w-4 h-4 text-[#C7B8E8]" />
               </div>
-              <span className="font-semibold tracking-[0.14em] text-sm">
+              <span className="font-semibold tracking-[0.18em] text-sm text-[#252525]">
                 STYLEMATE AI
               </span>
             </div>
-            <p className="text-sm text-[#242424]/65 max-w-md leading-relaxed">
-              An intelligent digital wardrobe powered by computer vision, colour
-              harmony science, and weather-aware styling to help you dress
-              effortlessly from the pieces you already own.
+            <p className="text-sm text-[#77736D] max-w-sm leading-relaxed">
+              Your wardrobe, reimagined with the power of AI. Organize your
+              pieces with computer vision, explore colour harmony, and style
+              effortlessly for every forecast.
             </p>
           </div>
 
-          <div className="space-y-2.5">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-[#242424]/50">
-              Platform
+          <div className="md:col-span-2 space-y-3">
+            <h4 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#77736D]">
+              Studio
             </h4>
-            <ul className="space-y-2 text-sm text-[#242424]/75">
+            <ul className="space-y-2.5 text-sm text-[#252525]/80">
               <li>
-                <Link to="/wardrobe" className="hover:text-[#242424] transition-colors">
-                  My Digital Wardrobe
+                <Link to="/dashboard" className="hover:text-[#252525] transition-colors">
+                  Overview
                 </Link>
               </li>
               <li>
-                <Link to="/stylist" className="hover:text-[#242424] transition-colors">
-                  AI Outfit Stylist
+                <Link to="/wardrobe" className="hover:text-[#252525] transition-colors">
+                  My Wardrobe
                 </Link>
               </li>
               <li>
-                <Link to="/planner" className="hover:text-[#242424] transition-colors">
-                  Weekly Planner
+                <Link to="/stylist" className="hover:text-[#252525] transition-colors">
+                  AI Stylist
                 </Link>
               </li>
               <li>
-                <Link to="/favourites" className="hover:text-[#242424] transition-colors">
-                  Saved Favourites
-                </Link>
-              </li>
-              <li>
-                <Link to="/analytics" className="hover:text-[#242424] transition-colors">
-                  Wardrobe Analytics
+                <Link to="/mix-match" className="hover:text-[#252525] transition-colors">
+                  Mix & Match
                 </Link>
               </li>
             </ul>
           </div>
 
-          <div className="space-y-2.5">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-[#242424]/50">
-              Architecture
+          <div className="md:col-span-2 space-y-3">
+            <h4 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#77736D]">
+              Curation
             </h4>
-            <ul className="space-y-2 text-sm text-[#242424]/75">
+            <ul className="space-y-2.5 text-sm text-[#252525]/80">
               <li>
-                <Link to="/about" className="hover:text-[#242424] transition-colors">
+                <Link to="/planner" className="hover:text-[#252525] transition-colors">
+                  Outfit Planner
+                </Link>
+              </li>
+              <li>
+                <Link to="/moodboard" className="hover:text-[#252525] transition-colors">
+                  Moodboard
+                </Link>
+              </li>
+              <li>
+                <Link to="/favourites" className="hover:text-[#252525] transition-colors">
+                  Favourites
+                </Link>
+              </li>
+              <li>
+                <Link to="/analytics" className="hover:text-[#252525] transition-colors">
+                  Analytics
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div className="md:col-span-3 space-y-3">
+            <h4 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#77736D]">
+              Technology
+            </h4>
+            <ul className="space-y-2 text-sm text-[#252525]/80">
+              <li>
+                <Link to="/about" className="hover:text-[#252525] transition-colors">
                   How the AI Works
                 </Link>
               </li>
               <li>
-                <Link to="/auth" className="hover:text-[#242424] transition-colors">
-                  Create Account
+                <Link to="/auth" className="hover:text-[#252525] transition-colors">
+                  Try Live Demo
                 </Link>
               </li>
-              <li className="text-xs text-[#242424]/55 pt-1">
-                TensorFlow MobileNetV2 · OpenCV · Scikit-Learn · FastAPI
+              <li className="text-xs text-[#77736D] pt-1 leading-relaxed">
+                TensorFlow MobileNetV2 · OpenCV GrabCut · Scikit-Learn K-Means · FastAPI
               </li>
             </ul>
           </div>
         </div>
 
-        <div className="mt-10 pt-6 border-t border-[#242424]/8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#242424]/55">
-          <p>© {new Date().getFullYear()} STYLEMATE AI. Intelligent Wardrobe Studio.</p>
-          <p>Crafted with editorial minimalism & real ML pipelines.</p>
+        <div className="mt-12 pt-6 border-t border-[#E8E3DA] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#77736D]">
+          <p>© {new Date().getFullYear()} STYLEMATE AI. Editorial Wardrobe Studio.</p>
+          <p>Designed with minimalism, colour harmony & real ML pipelines.</p>
         </div>
       </div>
     </footer>

@@ -2,12 +2,17 @@ import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
+  Briefcase,
+  Cloud,
   CloudRain,
   CloudSun,
-  Heart,
+  Coffee,
+  GraduationCap,
+  HeartHandshake,
   Loader2,
   Luggage,
   MapPin,
+  PartyPopper,
   Shirt,
   Snowflake,
   Sparkles,
@@ -19,12 +24,32 @@ import { useAuth } from "../hooks/useAuth";
 import { useToast } from "../hooks/useToast";
 import { OutfitSkeletonGrid } from "../components/SkeletonCard";
 import OutfitDetailModal from "../components/OutfitDetailModal";
-import {
-  COLOURS,
-  STYLE_OPTIONS,
-  STYLIST_OCCASIONS,
-  WEATHER_OPTIONS,
-} from "../utils/constants";
+import OutfitCard from "../components/OutfitCard";
+import { COLOURS } from "../utils/constants";
+
+const OCCASION_CARDS = [
+  { name: "College", icon: GraduationCap, desc: "Effortless campus" },
+  { name: "Party", icon: PartyPopper, desc: "Evening statement" },
+  { name: "Casual", icon: Coffee, desc: "Relaxed everyday" },
+  { name: "Formal", icon: Briefcase, desc: "Sharp tailoring" },
+  { name: "Date", icon: HeartHandshake, desc: "Refined charm" },
+  { name: "Travel", icon: Luggage, desc: "Comfort layers" },
+];
+
+const WEATHER_CARDS = [
+  { name: "Sunny", icon: Sun, desc: "Light & airy" },
+  { name: "Rainy", icon: CloudRain, desc: "Water-ready" },
+  { name: "Cold", icon: Snowflake, desc: "Cozy layers" },
+  { name: "Cloudy", icon: Cloud, desc: "Transitional" },
+];
+
+const STYLE_CARDS = [
+  { name: "Minimal", desc: "Clean neutrals" },
+  { name: "Streetwear", desc: "Relaxed urban" },
+  { name: "Elegant", desc: "Luxe tailoring" },
+  { name: "Casual", desc: "Easy staples" },
+  { name: "Sporty", desc: "Active polish" },
+];
 
 export default function AIStylistPage() {
   const { user } = useAuth();
@@ -34,8 +59,13 @@ export default function AIStylistPage() {
   const [weather, setWeather] = useState("Sunny");
   const [style, setStyle] = useState(user?.style_preference || "Minimal");
   const [preferredColour, setPreferredColour] = useState("");
+  const [description, setDescription] = useState("");
   const [city, setCity] = useState(user?.default_city || "London");
   const [useLiveWeather, setUseLiveWeather] = useState(true);
+
+  const [mode, setMode] = useState("daily");
+  const [tripDays, setTripDays] = useState(3);
+  const [capsuleItems, setCapsuleItems] = useState([]);
 
   const [weatherInfo, setWeatherInfo] = useState(null);
   const [loadingWeather, setLoadingWeather] = useState(false);
@@ -44,10 +74,6 @@ export default function AIStylistPage() {
   const [outfits, setOutfits] = useState([]);
   const [statusMessage, setStatusMessage] = useState("");
   const [selectedOutfit, setSelectedOutfit] = useState(null);
-
-  const [mode, setMode] = useState("daily"); // "daily" | "capsule"
-  const [tripDays, setTripDays] = useState(3);
-  const [capsuleItems, setCapsuleItems] = useState([]);
 
   const loadWeather = async (targetCity) => {
     setLoadingWeather(true);
@@ -58,7 +84,7 @@ export default function AIStylistPage() {
         setWeather(data.weather_category);
       }
     } catch {
-      // Keep manual weather selectable
+      // keep manual choice
     } finally {
       setLoadingWeather(false);
     }
@@ -69,7 +95,7 @@ export default function AIStylistPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleGenerate = async (e) => {
+  const handleGenerate = async (e, excludeIds = []) => {
     if (e) e.preventDefault();
     setGenerating(true);
     try {
@@ -85,14 +111,8 @@ export default function AIStylistPage() {
         setCapsuleItems(res.capsule_items || []);
         setOutfits(res.outfits || []);
         setStatusMessage(res.message || "");
-        if (res.weather_context) {
-          setWeatherInfo(res.weather_context);
-        }
-        if ((res.outfits || []).length === 0) {
-          showToast(res.message || "Add more pieces to build a capsule.", "info");
-        } else {
-          showToast(res.message || "Trip capsule ready!", "success");
-        }
+        if (res.weather_context) setWeatherInfo(res.weather_context);
+        showToast(res.message || "Trip capsule ready!", "success");
       } else {
         setCapsuleItems([]);
         const res = await api.generateOutfits({
@@ -100,19 +120,19 @@ export default function AIStylistPage() {
           weather,
           style,
           preferred_colour: preferredColour || null,
+          description: description.trim() || null,
+          exclude_outfit_ids: excludeIds,
           city,
           use_live_weather: useLiveWeather,
-          limit: 6,
+          limit: 3,
         });
         setOutfits(res.outfits || []);
         setStatusMessage(res.message || "");
-        if (res.weather_context) {
-          setWeatherInfo(res.weather_context);
-        }
+        if (res.weather_context) setWeatherInfo(res.weather_context);
         if ((res.outfits || []).length === 0) {
           showToast(res.message || "Add more pieces to generate outfits.", "info");
         } else {
-          showToast(`Curated ${res.outfits.length} personalized outfits!`, "success");
+          showToast(`Curated ${res.outfits.length} personalized looks!`, "success");
         }
       }
     } catch (err) {
@@ -120,6 +140,14 @@ export default function AIStylistPage() {
     } finally {
       setGenerating(false);
     }
+  };
+
+  const handleTryAnother = (excludedOutfit) => {
+    const excludeIds = outfits.map((o) => o.id);
+    if (excludedOutfit && !excludeIds.includes(excludedOutfit.id)) {
+      excludeIds.push(excludedOutfit.id);
+    }
+    handleGenerate(null, excludeIds);
   };
 
   const handleToggleFavourite = async (outfit) => {
@@ -143,305 +171,264 @@ export default function AIStylistPage() {
     }
   };
 
-  const WeatherIcon =
-    weather === "Rainy"
-      ? CloudRain
-      : weather === "Cold"
-      ? Snowflake
-      : weather === "Sunny"
-      ? Sun
-      : CloudSun;
-
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    <div className="space-y-8">
       {/* Header */}
-      <div className="rounded-[2rem] studio-banner border border-[#242424]/8 p-6 sm:p-8 soft-shadow flex flex-col md:flex-row md:items-end justify-between gap-5">
-        <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#B9A7E8]/30 text-xs font-semibold mb-2">
-            <Sparkles className="w-3.5 h-3.5" /> Multi-Factor AI Stylist
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="space-y-1">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#C7B8E8]/40 text-xs font-semibold text-[#252525]">
+            <Sparkles className="w-3.5 h-3.5" /> Personal Styling Engine
           </div>
-          <h1 className="font-editorial text-4xl sm:text-5xl font-semibold text-[#242424]">
-            AI Outfit Generator
+          <h1 className="font-editorial text-4xl sm:text-5xl font-semibold text-[#252525]">
+            Let AI Style Your Day.
           </h1>
-          <p className="text-sm text-[#242424]/65 mt-1">
-            Select your occasion, weather, and aesthetic to rank tailored looks
-            from your own wardrobe.
+          <p className="text-sm text-[#77736D]">
+            Select your mood, occasion, and weather to receive three tailored
+            looks from your actual wardrobe.
           </p>
         </div>
 
-        {/* Mode Switcher */}
-        <div className="inline-flex p-1.5 rounded-full bg-white border border-[#242424]/10 soft-shadow self-start">
+        <div className="inline-flex p-1.5 rounded-full bg-white border border-[#E8E3DA] soft-shadow self-start">
           <button
             type="button"
             onClick={() => {
               setMode("daily");
               setCapsuleItems([]);
             }}
-            className={`px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all ${
-              mode === "daily"
-                ? "bg-[#242424] text-[#F8F7F4]"
-                : "text-[#242424]/65 hover:text-[#242424]"
+            className={`px-4 py-2 rounded-full text-xs font-semibold transition-all flex items-center gap-1.5 ${
+              mode === "daily" ? "bg-[#252525] text-[#F8F6F1]" : "text-[#77736D]"
             }`}
           >
             <Wand2 className="w-3.5 h-3.5" />
-            Daily Outfits
+            Daily Looks
           </button>
           <button
             type="button"
             onClick={() => setMode("capsule")}
-            className={`px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all ${
-              mode === "capsule"
-                ? "bg-[#242424] text-[#F8F7F4]"
-                : "text-[#242424]/65 hover:text-[#242424]"
+            className={`px-4 py-2 rounded-full text-xs font-semibold transition-all flex items-center gap-1.5 ${
+              mode === "capsule" ? "bg-[#252525] text-[#F8F6F1]" : "text-[#77736D]"
             }`}
           >
             <Luggage className="w-3.5 h-3.5" />
-            Trip Capsule Mode
+            Trip Capsule
           </button>
         </div>
       </div>
 
-      {/* Live Weather Strip */}
-      <div className="rounded-3xl bg-gradient-to-r from-white via-[#F1EFEA] to-[#B9A7E8]/20 border border-[#242424]/10 p-5 soft-shadow flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-start sm:items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-[#242424] text-[#B9A7E8] flex items-center justify-center shrink-0">
-            <WeatherIcon className="w-6 h-6" />
-          </div>
-          <div>
-            {weatherInfo ? (
-              <>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold text-base text-[#242424]">
-                    {weatherInfo.city}
-                    {weatherInfo.country ? `, ${weatherInfo.country}` : ""} ·{" "}
-                    {weatherInfo.temperature_c}°C
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-white border border-[#242424]/10">
-                    {weatherInfo.condition}
-                  </span>
-                </div>
-                <p className="text-xs text-[#242424]/70 mt-1">
-                  {weatherInfo.guidance}
-                </p>
-              </>
-            ) : (
-              <p className="text-sm text-[#242424]/70">
-                Fetching live atmospheric data...
-              </p>
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center bg-white rounded-full border border-[#242424]/12 px-3 py-1.5">
-            <MapPin className="w-3.5 h-3.5 text-[#7E66C4] mr-1.5" />
-            <input
-              type="text"
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-              placeholder="City"
-              className="text-xs bg-transparent focus:outline-none w-28"
-            />
-            <button
-              type="button"
-              onClick={() => loadWeather(city)}
-              disabled={loadingWeather}
-              className="text-xs font-semibold text-[#7E66C4] hover:text-[#242424] ml-1"
-            >
-              {loadingWeather ? "..." : "Sync"}
-            </button>
-          </div>
-
-          <label className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-white border border-[#242424]/10 text-xs font-medium cursor-pointer">
-            <input
-              type="checkbox"
-              checked={useLiveWeather}
-              onChange={(e) => {
-                const checked = e.target.checked;
-                setUseLiveWeather(checked);
-                if (checked && weatherInfo?.weather_category) {
-                  setWeather(weatherInfo.weather_category);
-                }
-              }}
-              className="accent-[#7E66C4]"
-            />
-            Auto-sync Weather
-          </label>
-        </div>
-      </div>
-
-      {/* Controls Form */}
+      {/* Interactive Selection Form */}
       <form
-        onSubmit={handleGenerate}
-        className="rounded-3xl bg-white border border-[#242424]/8 p-6 soft-shadow space-y-6"
+        onSubmit={(e) => handleGenerate(e)}
+        className="rounded-3xl bg-white border border-[#E8E3DA] p-6 sm:p-7 soft-shadow space-y-7"
       >
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-          {/* Occasion */}
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[#242424]/60 mb-2">
-              Occasion
-            </label>
-            <div className="flex flex-wrap gap-1.5">
-              {STYLIST_OCCASIONS.map((occ) => (
+        {/* 1. Occasion Visual Cards */}
+        <div className="space-y-2.5">
+          <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[#77736D]">
+            1. Select Occasion
+          </label>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            {OCCASION_CARDS.map((card) => {
+              const active = occasion === card.name;
+              return (
                 <button
+                  key={card.name}
                   type="button"
-                  key={occ}
-                  onClick={() => setOccasion(occ)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
-                    occasion === occ
-                      ? "bg-[#242424] text-[#F8F7F4]"
-                      : "bg-[#F8F7F4] text-[#242424]/75 hover:bg-[#E6DFD3]/60"
+                  onClick={() => setOccasion(card.name)}
+                  className={`p-3.5 rounded-2xl border text-left transition-all ${
+                    active
+                      ? "bg-[#C7B8E8]/45 border-[#C7B8E8] text-[#252525] shadow-xs"
+                      : "bg-[#F8F6F1] border-[#E8E3DA] text-[#77736D] hover:border-[#252525]/30"
                   }`}
                 >
-                  {occ}
+                  <card.icon className={`w-5 h-5 mb-2 ${active ? "text-[#252525]" : "text-[#77736D]"}`} />
+                  <p className="text-sm font-semibold text-[#252525]">{card.name}</p>
+                  <p className="text-[11px] text-[#77736D]">{card.desc}</p>
                 </button>
-              ))}
-            </div>
+              );
+            })}
           </div>
+        </div>
 
-          {/* Weather */}
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[#242424]/60 mb-2">
-              Weather Condition
-            </label>
-            <div className="flex flex-wrap gap-1.5">
-              {WEATHER_OPTIONS.map((w) => (
-                <button
-                  type="button"
-                  key={w}
-                  onClick={() => {
-                    setUseLiveWeather(false);
-                    setWeather(w);
-                  }}
-                  className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
-                    weather === w
-                      ? "bg-[#242424] text-[#F8F7F4]"
-                      : "bg-[#F8F7F4] text-[#242424]/75 hover:bg-[#E6DFD3]/60"
-                  }`}
-                >
-                  {w}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Style */}
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[#242424]/60 mb-2">
-              Style Aesthetic
-            </label>
-            <div className="flex flex-wrap gap-1.5">
-              {STYLE_OPTIONS.map((s) => (
-                <button
-                  type="button"
-                  key={s}
-                  onClick={() => setStyle(s)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
-                    style === s
-                      ? "bg-[#B9A7E8] text-[#242424] font-semibold"
-                      : "bg-[#F8F7F4] text-[#242424]/75 hover:bg-[#E6DFD3]/60"
-                  }`}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Preferred Colour OR Trip Days */}
-          {mode === "capsule" ? (
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#242424]/60 mb-2">
-                Trip Duration (Days)
+        {/* 2. Weather Visual Cards + Live Sync */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-7 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[#77736D]">
+                2. Weather Condition
               </label>
-              <div className="flex flex-wrap gap-1.5">
-                {[2, 3, 4, 5, 7].map((d) => (
+              <div className="flex items-center gap-2 text-xs">
+                <div className="flex items-center bg-[#F8F6F1] rounded-full border border-[#E8E3DA] px-2.5 py-1">
+                  <MapPin className="w-3 h-3 mr-1 text-[#252525]" />
+                  <input
+                    type="text"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    className="bg-transparent w-24 focus:outline-none text-xs"
+                    placeholder="City"
+                  />
                   <button
                     type="button"
-                    key={d}
-                    onClick={() => setTripDays(d)}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
-                      tripDays === d
-                        ? "bg-[#242424] text-[#F8F7F4]"
-                        : "bg-[#F8F7F4] text-[#242424]/75 hover:bg-[#E6DFD3]/60"
-                    }`}
+                    onClick={() => loadWeather(city)}
+                    className="font-semibold text-[#252525] ml-1"
                   >
-                    {d} Days
+                    {loadingWeather ? "..." : "Sync"}
                   </button>
-                ))}
+                </div>
+                {weatherInfo && (
+                  <span className="text-[11px] text-[#77736D] inline-flex items-center gap-1">
+                    <CloudSun className="w-3.5 h-3.5" />
+                    {weatherInfo.temperature_c}°C
+                  </span>
+                )}
               </div>
             </div>
-          ) : (
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#242424]/60 mb-2">
-                Preferred Colour (Optional)
-              </label>
-              <select
-                value={preferredColour}
-                onChange={(e) => setPreferredColour(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F7F4] border border-[#242424]/12 text-sm"
-              >
-                <option value="">Any harmonious palette</option>
-                {COLOURS.map((c) => (
-                  <option key={c.name} value={c.name}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {WEATHER_CARDS.map((card) => {
+                const active = weather === card.name;
+                return (
+                  <button
+                    key={card.name}
+                    type="button"
+                    onClick={() => {
+                      setUseLiveWeather(false);
+                      setWeather(card.name);
+                    }}
+                    className={`p-3 rounded-2xl border text-left transition-all ${
+                      active
+                        ? "bg-[#252525] border-[#252525] text-[#F8F6F1]"
+                        : "bg-[#F8F6F1] border-[#E8E3DA] text-[#252525] hover:border-[#252525]/30"
+                    }`}
+                  >
+                    <card.icon className={`w-4 h-4 mb-1.5 ${active ? "text-[#C7B8E8]" : "text-[#77736D]"}`} />
+                    <p className="text-xs font-semibold">{card.name}</p>
+                    <p className={`text-[10px] ${active ? "text-[#F8F6F1]/70" : "text-[#77736D]"}`}>
+                      {card.desc}
+                    </p>
+                  </button>
+                );
+              })}
             </div>
-          )}
+          </div>
+
+          {/* 3. Style Aesthetic */}
+          <div className="lg:col-span-5 space-y-2.5">
+            <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[#77736D] block">
+              3. Style Aesthetic
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {STYLE_CARDS.map((card) => {
+                const active = style === card.name;
+                return (
+                  <button
+                    key={card.name}
+                    type="button"
+                    onClick={() => setStyle(card.name)}
+                    className={`px-3.5 py-2 rounded-2xl border text-left transition-all ${
+                      active
+                        ? "bg-[#C7B8E8]/55 border-[#C7B8E8] text-[#252525]"
+                        : "bg-[#F8F6F1] border-[#E8E3DA] text-[#77736D] hover:text-[#252525]"
+                    }`}
+                  >
+                    <p className="text-xs font-semibold text-[#252525]">{card.name}</p>
+                    <p className="text-[10px] text-[#77736D]">{card.desc}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-[#242424]/8">
-          <p className="text-xs text-[#242424]/60">
-            {weatherInfo?.layering_tip ||
-              "Ranks combinations using colour harmony, occasion tags, weather rules & image embeddings."}
-          </p>
-          <button
-            type="submit"
-            disabled={generating}
-            className="px-7 py-3 rounded-full bg-[#242424] text-[#F8F7F4] text-sm font-medium hover:bg-[#383838] disabled:opacity-60 transition-all flex items-center gap-2 soft-shadow"
-          >
-            {generating ? (
-              <Loader2 className="w-4 h-4 animate-spin text-[#B9A7E8]" />
+        {/* 4. Colour Preference & Optional Description */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 pt-2 border-t border-[#E8E3DA]">
+          <div className="md:col-span-4">
+            {mode === "capsule" ? (
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-[0.16em] text-[#77736D] mb-1.5">
+                  Trip Duration
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {[2, 3, 4, 5, 7].map((d) => (
+                    <button
+                      type="button"
+                      key={d}
+                      onClick={() => setTripDays(d)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold ${
+                        tripDays === d
+                          ? "bg-[#252525] text-[#F8F6F1]"
+                          : "bg-[#F8F6F1] border border-[#E8E3DA] text-[#77736D]"
+                      }`}
+                    >
+                      {d}d
+                    </button>
+                  ))}
+                </div>
+              </div>
             ) : (
-              <Wand2 className="w-4 h-4 text-[#B9A7E8]" />
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-[0.16em] text-[#77736D] mb-1.5">
+                  Colour Preference
+                </label>
+                <select
+                  value={preferredColour}
+                  onChange={(e) => setPreferredColour(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F6F1] border border-[#E8E3DA] text-sm"
+                >
+                  <option value="">Any harmonious palette</option>
+                  {COLOURS.map((c) => (
+                    <option key={c.name} value={c.name}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
             )}
-            {generating
-              ? mode === "capsule"
-                ? "Packing Capsule..."
-                : "Styling Your Outfits..."
-              : mode === "capsule"
-              ? `Pack ${tripDays}-Day Capsule`
-              : "Generate AI Outfits"}
-          </button>
+          </div>
+
+          <div className="md:col-span-5">
+            <label className="block text-xs font-semibold uppercase tracking-[0.16em] text-[#77736D] mb-1.5">
+              Optional Style Description
+            </label>
+            <input
+              type="text"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder='e.g. "cozy white shirt with neutral layers"'
+              className="w-full px-4 py-2.5 rounded-xl bg-[#F8F6F1] border border-[#E8E3DA] text-sm focus:outline-none focus:border-[#C7B8E8]"
+            />
+          </div>
+
+          <div className="md:col-span-3 flex items-end">
+            <button
+              type="submit"
+              disabled={generating}
+              className="w-full py-3 rounded-full bg-[#252525] text-[#F8F6F1] text-sm font-semibold hover:bg-[#3a3a3a] disabled:opacity-60 transition-all flex items-center justify-center gap-2 soft-shadow"
+            >
+              {generating ? (
+                <Loader2 className="w-4 h-4 animate-spin text-[#C7B8E8]" />
+              ) : (
+                <Sparkles className="w-4 h-4 text-[#C7B8E8]" />
+              )}
+              {generating
+                ? "Styling..."
+                : mode === "capsule"
+                ? `Pack ${tripDays}d Capsule`
+                : "Generate Outfit"}
+            </button>
+          </div>
         </div>
       </form>
 
       {/* Capsule Packing Checklist */}
       {!generating && capsuleItems.length > 0 && (
-        <div className="rounded-3xl bg-white border border-[#B9A7E8]/50 p-6 soft-shadow space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#B9A7E8]/30 flex items-center justify-center">
-                <Luggage className="w-4 h-4 text-[#242424]" />
-              </div>
-              <div>
-                <h2 className="font-semibold text-base text-[#242424]">
-                  Capsule Packing List ({capsuleItems.length} Pieces)
-                </h2>
-                <p className="text-xs text-[#242424]/60">
-                  Compact mix-and-match essentials selected for your {tripDays}-day trip
-                </p>
-              </div>
-            </div>
-          </div>
-
+        <div className="rounded-3xl bg-white border border-[#C7B8E8] p-6 soft-shadow space-y-4">
+          <h2 className="font-editorial text-2xl font-semibold text-[#252525]">
+            Capsule Packing List ({capsuleItems.length} Essentials)
+          </h2>
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
             {capsuleItems.map((item) => (
               <div
                 key={item.id}
-                className="rounded-2xl bg-[#F8F7F4] border border-[#242424]/6 p-2 space-y-1.5"
+                className="rounded-2xl bg-[#F8F6F1] border border-[#E8E3DA] p-2 space-y-1.5"
               >
                 <div className="aspect-[3/4] rounded-xl overflow-hidden bg-white">
                   <img
@@ -451,143 +438,67 @@ export default function AIStylistPage() {
                   />
                 </div>
                 <p className="text-[11px] font-semibold truncate">{item.clothing_name}</p>
-                <p className="text-[10px] text-[#242424]/55 truncate">{item.category}</p>
               </div>
             ))}
           </div>
         </div>
       )}
 
-      {/* Recommendations */}
+      {/* Results */}
       {generating ? (
         <OutfitSkeletonGrid count={3} />
       ) : outfits.length > 0 ? (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-editorial text-2xl font-semibold text-[#242424]">
-              Recommended Looks ({outfits.length})
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-editorial text-3xl font-semibold text-[#252525]">
+              Curated Recommendations ({outfits.length})
             </h2>
             {statusMessage && (
-              <span className="text-xs text-[#242424]/55">{statusMessage}</span>
+              <span className="text-xs text-[#77736D]">{statusMessage}</span>
             )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {outfits.map((outfit, idx) => (
-              <motion.div
+              <OutfitCard
                 key={outfit.id}
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.28, delay: idx * 0.05 }}
-                onClick={() => setSelectedOutfit(outfit)}
-                className="rounded-3xl bg-white border border-[#242424]/8 p-5 soft-shadow hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between space-y-4"
-              >
-                <div className="space-y-4">
-                  {/* Top Meta */}
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7E66C4]">
-                        Look #{idx + 1} · {outfit.score}% Match
-                      </span>
-                      <h3 className="font-semibold text-base text-[#242424] leading-snug">
-                        {outfit.outfit_name}
-                      </h3>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleToggleFavourite(outfit);
-                      }}
-                      className={`p-2 rounded-full border transition-colors ${
-                        outfit.is_favourite
-                          ? "bg-rose-50 border-rose-200 text-rose-600"
-                          : "bg-[#F8F7F4] border-[#242424]/10 text-[#242424]/60 hover:text-rose-600"
-                      }`}
-                      title="Save to favourites"
-                      aria-label="Toggle favourite"
-                    >
-                      <Heart
-                        className={`w-4 h-4 ${
-                          outfit.is_favourite ? "fill-rose-600" : ""
-                        }`}
-                      />
-                    </button>
-                  </div>
-
-                  {/* Item Thumbnails */}
-                  <div className="grid grid-cols-3 gap-2">
-                    {(outfit.items || []).slice(0, 3).map((item) => (
-                      <div key={item.id} className="space-y-1">
-                        <div className="aspect-[3/4] rounded-2xl bg-[#F1EFEA] overflow-hidden border border-[#242424]/6">
-                          <img
-                            src={resolveAssetUrl(item.image_url)}
-                            alt={item.clothing_name}
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                        <p className="text-[11px] font-medium truncate">
-                          {item.clothing_name}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                  {(outfit.items || []).length > 3 && (
-                    <p className="text-[11px] font-medium text-[#7E66C4]">
-                      +{outfit.items.length - 3} layered piece(s) included — click to inspect
-                    </p>
-                  )}
-
-                  {/* Explanation */}
-                  <p className="text-xs text-[#242424]/70 leading-relaxed line-clamp-3">
-                    {outfit.explanation}
-                  </p>
-                </div>
-
-                {/* Bottom Palette & Action */}
-                <div className="pt-3 border-t border-[#242424]/8 flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
-                    {(outfit.colour_palette || []).map((c, cIdx) => (
-                      <span
-                        key={cIdx}
-                        title={c.name}
-                        className="w-4 h-4 rounded-full border border-[#242424]/15"
-                        style={{ backgroundColor: c.hex || "#242424" }}
-                      />
-                    ))}
-                  </div>
-                  <span className="text-xs font-semibold text-[#242424] hover:text-[#7E66C4]">
-                    View Details →
-                  </span>
-                </div>
-              </motion.div>
+                outfit={outfit}
+                index={idx}
+                onSelect={(o) => setSelectedOutfit(o)}
+                onToggleFavourite={handleToggleFavourite}
+                onTryAnother={mode === "daily" ? handleTryAnother : undefined}
+              />
             ))}
           </div>
         </div>
       ) : (
-        <div className="rounded-3xl bg-white border border-[#242424]/8 p-10 text-center space-y-4 soft-shadow">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-[#B9A7E8]/25 flex items-center justify-center">
-            <Wand2 className="w-7 h-7 text-[#242424]" />
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="rounded-3xl bg-white border border-[#E8E3DA] p-12 text-center space-y-4 soft-shadow"
+        >
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-[#EEE9DF] flex items-center justify-center">
+            <Sparkles className="w-7 h-7 text-[#252525]" />
           </div>
           <div className="max-w-md mx-auto space-y-1.5">
             <h3 className="font-editorial text-2xl font-semibold">
-              {statusMessage ? "More Wardrobe Pieces Needed" : "Ready to Style Today's Look"}
+              {statusMessage ? "More Wardrobe Pieces Needed" : "Ready to style your day"}
             </h3>
-            <p className="text-sm text-[#242424]/65">
+            <p className="text-sm text-[#77736D]">
               {statusMessage ||
-                'Choose your preferences above and click "Generate AI Outfits" to receive ranked combinations from your closet.'}
+                'Pick your occasion, weather, and style above, then click "Generate Outfit" to see ranked recommendations from your real wardrobe.'}
             </p>
           </div>
           {statusMessage && (
             <Link
               to="/wardrobe"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#242424] text-[#F8F7F4] text-xs font-medium"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#252525] text-[#F8F6F1] text-xs font-semibold"
             >
-              <Shirt className="w-4 h-4 text-[#B9A7E8]" />
+              <Shirt className="w-4 h-4 text-[#C7B8E8]" />
               Go to My Wardrobe
             </Link>
           )}
-        </div>
+        </motion.div>
       )}
 
       <OutfitDetailModal

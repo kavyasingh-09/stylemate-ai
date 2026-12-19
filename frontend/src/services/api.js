@@ -70,15 +70,24 @@ export const api = {
     request("/auth/profile", { method: "PUT", body: JSON.stringify(payload) }),
   logout: () => request("/auth/logout", { method: "POST" }),
 
+  // Dashboard & AI Assistant
+  getDashboard: () => request("/dashboard"),
+  stylistChat: (payload) =>
+    request("/stylist/chat", { method: "POST", body: JSON.stringify(payload) }),
+
   // Wardrobe
   getWardrobe: (params = {}) => {
     const qs = new URLSearchParams();
     Object.entries(params).forEach(([k, v]) => {
-      if (v && v !== "All") qs.set(k, v);
+      if (v !== undefined && v !== null && v !== "" && v !== "All" && v !== false) {
+        qs.set(k, String(v));
+      }
     });
     const query = qs.toString() ? `?${qs.toString()}` : "";
     return request(`/wardrobe${query}`);
   },
+  toggleClothingFavourite: (id) =>
+    request(`/wardrobe/${id}/favourite`, { method: "PATCH" }),
   analyzeImage: (file) => {
     const formData = new FormData();
     formData.append("image", file);
@@ -110,6 +119,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  createCustomOutfit: (payload) =>
+    request("/outfits/custom", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   listOutfits: () => request("/outfits"),
   getOutfitDetail: (id) => request(`/outfits/${id}`),
   saveFavourite: (id) =>
@@ -127,6 +141,21 @@ export const api = {
 
   // Analytics
   getAnalytics: () => request("/analytics"),
+
+  // Moodboard
+  listMoodboard: (params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.collection && params.collection !== "All") qs.set("collection", params.collection);
+    if (params.saved_only) qs.set("saved_only", "true");
+    const query = qs.toString() ? `?${qs.toString()}` : "";
+    return request(`/moodboard${query}`);
+  },
+  createMoodboardItem: (payload) =>
+    request("/moodboard", { method: "POST", body: JSON.stringify(payload) }),
+  updateMoodboardItem: (id, payload) =>
+    request(`/moodboard/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
+  deleteMoodboardItem: (id) =>
+    request(`/moodboard/${id}`, { method: "DELETE" }),
 
   // Weekly Planner
   getPlanner: (city) => {

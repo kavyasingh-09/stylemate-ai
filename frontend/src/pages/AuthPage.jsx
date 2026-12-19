@@ -11,7 +11,7 @@ export default function AuthPage() {
   const { showToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
-  const redirectTo = location.state?.from || "/wardrobe";
+  const redirectTo = location.state?.from || "/dashboard";
 
   const [mode, setMode] = useState("login");
   const [showPass, setShowPass] = useState(false);
