@@ -26,7 +26,7 @@ class User(Base):
     email = Column(String(255), unique=True, index=True, nullable=False)
     password_hash = Column(String(255), nullable=False)
     style_preference = Column(String(60), default="Minimal", nullable=False)
-    default_city = Column(String(100), default="London", nullable=False)
+    default_city = Column(String(100), default="Delhi", nullable=False)
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     clothing_items = relationship(

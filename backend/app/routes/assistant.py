@@ -130,7 +130,7 @@ def ai_stylist_chat(
     wardrobe: List[Clothing] = (
         db.query(Clothing).filter(Clothing.user_id == current_user.id).all()
     )
-    weather_ctx = fetch_weather_for_city(payload.city or current_user.default_city)
+    weather_ctx = fetch_weather_for_city(payload.city or current_user.default_city or "Delhi")
 
     # Parse occasion intent
     occasion = "Casual"

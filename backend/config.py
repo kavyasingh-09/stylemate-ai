@@ -20,7 +20,7 @@ class Settings:
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRE_HOURS: int = 24 * 7
     OPENWEATHER_API_KEY: str = os.getenv("OPENWEATHER_API_KEY", "").strip()
-    DEFAULT_CITY: str = os.getenv("DEFAULT_CITY", "London")
+    DEFAULT_CITY: str = os.getenv("DEFAULT_CITY", "Delhi")
     MAX_UPLOAD_SIZE_MB: int = int(os.getenv("MAX_UPLOAD_SIZE_MB", "10"))
     ALLOWED_ORIGINS: list[str] = [
         origin.strip()

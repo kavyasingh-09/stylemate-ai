@@ -25,7 +25,7 @@ def get_weekly_planner(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    target_city = (city or current_user.default_city or "London").strip()
+    target_city = (city or current_user.default_city or "Delhi").strip()
     forecast = fetch_weekly_forecast(target_city)
 
     planned_rows = (
@@ -61,6 +61,7 @@ def get_weekly_planner(
 
     return {
         "city": forecast["city"],
+        "state": forecast.get("state", ""),
         "country": forecast["country"],
         "source": forecast["source"],
         "days": days_with_plans,

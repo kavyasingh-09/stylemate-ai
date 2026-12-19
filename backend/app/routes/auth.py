@@ -21,7 +21,7 @@ class RegisterRequest(BaseModel):
     email: str = Field(..., min_length=4, max_length=255)
     password: str = Field(..., min_length=6, max_length=128)
     style_preference: str = Field(default="Minimal", max_length=60)
-    default_city: str = Field(default="London", max_length=100)
+    default_city: str = Field(default="Delhi", max_length=100)
 
 
 class LoginRequest(BaseModel):
@@ -136,9 +136,13 @@ def demo_guest_login(db: Session = Depends(get_db)):
             email=demo_email,
             password_hash=hash_password("stylemate-demo-guest"),
             style_preference="Minimal",
-            default_city="London",
+            default_city="Delhi",
         )
         db.add(user)
+        db.commit()
+        db.refresh(user)
+    elif (user.default_city or "").strip().lower() == "london":
+        user.default_city = "Delhi"
         db.commit()
         db.refresh(user)
 

@@ -6,10 +6,15 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.tables import Clothing, User
 from app.routes.wardrobe import serialize_clothing
-from app.services.weather_service import fetch_weather_for_city
+from app.services.weather_service import INDIA_STATES, fetch_weather_for_city
 from app.utils.security import get_current_user
 
 router = APIRouter(prefix="/api/weather", tags=["Weather"])
+
+
+@router.get("/india-states")
+def list_india_states():
+    return {"country": "India", "states": INDIA_STATES}
 
 
 @router.get("")
@@ -18,7 +23,7 @@ def get_weather_advice(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    target_city = (city or current_user.default_city or "London").strip()
+    target_city = (city or current_user.default_city or "Delhi").strip()
     weather = fetch_weather_for_city(target_city)
 
     wardrobe = db.query(Clothing).filter(Clothing.user_id == current_user.id).all()
