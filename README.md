@@ -1,6 +1,8 @@
 # STYLEMATE AI — Intelligent Digital Wardrobe & AI Outfit Recommendation Platform
 
-**STYLEMATE AI** is a full-stack, AI-powered digital wardrobe and personal styling web application. Users can digitize their closet with automatic studio background removal, garment recognition, and dominant colour extraction; generate weather- and occasion-aware outfits; customize looks by locking & swapping single items; pack compact trip capsules; schedule looks on a 7-day weather planner; and analyze wardrobe gaps.
+[![STYLEMATE AI CI](https://github.com/kavyasingh-09/stylemate-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/kavyasingh-09/stylemate-ai/actions/workflows/ci.yml)
+
+**STYLEMATE AI** is a full-stack, AI-powered digital wardrobe and personal styling web application tailored for India. Users can digitize their closet with automatic studio background removal, garment recognition, and dominant colour extraction; generate weather- and occasion-aware outfits; customize looks by locking & swapping single items; pack compact trip capsules; schedule looks on a 7-day India weather planner; and analyze wardrobe gaps.
 
 ---
 
