@@ -4,7 +4,8 @@ import { Loader2, LogOut, MapPin, Sparkles, User } from "lucide-react";
 import { api } from "../services/api";
 import { useAuth } from "../hooks/useAuth";
 import { useToast } from "../hooks/useToast";
-import { STYLE_OPTIONS } from "../utils/constants";
+import { INDIA_STATES, STYLE_OPTIONS } from "../utils/constants";
+import IndiaLocationPicker from "../components/IndiaLocationPicker";
 
 export default function ProfilePage() {
   const { user, setUser, logout } = useAuth();
@@ -14,7 +15,10 @@ export default function ProfilePage() {
   const [form, setForm] = useState({
     name: user?.name || "",
     style_preference: user?.style_preference || "Minimal",
-    default_city: user?.default_city || "London",
+    default_city:
+      !user?.default_city || user.default_city === "London"
+        ? "Delhi"
+        : user.default_city,
   });
   const [saving, setSaving] = useState(false);
 
@@ -113,16 +117,30 @@ export default function ProfilePage() {
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-[#242424]/60 mb-1.5 flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5" /> Default Weather City
+                <MapPin className="w-3.5 h-3.5" /> India State (Weather)
               </label>
-              <input
-                type="text"
-                value={form.default_city}
-                onChange={(e) =>
-                  setForm({ ...form, default_city: e.target.value })
-                }
-                className="w-full px-4 py-2.5 rounded-xl bg-[#F8F7F4] border border-[#242424]/12 text-sm"
-              />
+              <div className="flex items-center gap-2">
+                <select
+                  value={form.default_city}
+                  onChange={(e) =>
+                    setForm({ ...form, default_city: e.target.value })
+                  }
+                  className="flex-1 px-4 py-2.5 rounded-xl bg-[#F8F6F1] border border-[#E8E3DA] text-sm"
+                >
+                  {INDIA_STATES.map((st) => (
+                    <option key={st.state} value={st.state}>
+                      {st.state} ({st.capital})
+                    </option>
+                  ))}
+                </select>
+                <IndiaLocationPicker
+                  value={form.default_city}
+                  onChange={(stateName) =>
+                    setForm({ ...form, default_city: stateName })
+                  }
+                  buttonLabel="Browse"
+                />
+              </div>
             </div>
           </div>
 

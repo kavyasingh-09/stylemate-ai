@@ -5,7 +5,6 @@ import {
   Calendar,
   CloudRain,
   CloudSun,
-  MapPin,
   Plus,
   Snowflake,
   Sparkles,
@@ -16,11 +15,14 @@ import { api, resolveAssetUrl } from "../services/api";
 import { useAuth } from "../hooks/useAuth";
 import { useToast } from "../hooks/useToast";
 import OutfitDetailModal from "../components/OutfitDetailModal";
+import IndiaLocationPicker from "../components/IndiaLocationPicker";
 
 export default function PlannerPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
-  const [city, setCity] = useState(user?.default_city || "London");
+  const [city, setCity] = useState(
+    !user?.default_city || user.default_city === "London" ? "Delhi" : user.default_city
+  );
   const [days, setDays] = useState([]);
   const [outfits, setOutfits] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -111,28 +113,19 @@ export default function PlannerPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <div className="flex items-center bg-white rounded-full border border-[#242424]/12 px-3.5 py-2 soft-shadow">
-            <MapPin className="w-3.5 h-3.5 text-[#7E66C4] mr-1.5" />
-            <input
-              type="text"
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-              placeholder="City"
-              className="text-xs bg-transparent focus:outline-none w-28"
-            />
-            <button
-              type="button"
-              onClick={() => loadPlanner(city)}
-              className="text-xs font-semibold text-[#7E66C4] hover:text-[#242424] ml-1"
-            >
-              Sync Week
-            </button>
-          </div>
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <IndiaLocationPicker
+            value={city}
+            loading={loading}
+            onChange={(stateName) => {
+              setCity(stateName);
+              loadPlanner(stateName);
+            }}
+          />
 
           <Link
             to="/stylist"
-            className="px-4 py-2 rounded-full bg-[#242424] text-[#F8F7F4] text-xs font-medium hover:bg-[#383838]"
+            className="px-4 py-2 rounded-full bg-[#252525] text-[#F8F6F1] text-xs font-medium hover:bg-[#3a3a3a]"
           >
             Generate Outfits
           </Link>

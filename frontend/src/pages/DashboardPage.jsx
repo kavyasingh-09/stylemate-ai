@@ -13,13 +13,16 @@ import {
 } from "lucide-react";
 import { api, resolveAssetUrl } from "../services/api";
 import { useToast } from "../hooks/useToast";
+import { useAuth } from "../hooks/useAuth";
 import WeatherWidget from "../components/WeatherWidget";
 import OutfitDetailModal from "../components/OutfitDetailModal";
 
 export default function DashboardPage() {
   const { showToast } = useToast();
+  const { setUser } = useAuth();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [changingState, setChangingState] = useState(false);
   const [wearing, setWearing] = useState(false);
   const [selectedOutfit, setSelectedOutfit] = useState(null);
 
@@ -70,6 +73,21 @@ export default function DashboardPage() {
       }
     } catch (err) {
       showToast(err.message || "Could not update favourite.", "error");
+    }
+  };
+
+  const handleChangeIndiaState = async (stateName) => {
+    setChangingState(true);
+    try {
+      const prof = await api.updateProfile({ default_city: stateName });
+      setUser(prof.user);
+      const dash = await api.getDashboard();
+      setData(dash);
+      showToast(`Weather synced to ${stateName}, India`, "success");
+    } catch (err) {
+      showToast(err.message || "Could not update location.", "error");
+    } finally {
+      setChangingState(false);
     }
   };
 
@@ -249,7 +267,11 @@ export default function DashboardPage() {
 
         {/* B. Today's Weather + Quick Inspiration */}
         <div className="lg:col-span-4 flex flex-col gap-6">
-          <WeatherWidget weather={data?.weather} />
+          <WeatherWidget
+            weather={data?.weather}
+            onSelectState={handleChangeIndiaState}
+            changingState={changingState}
+          />
 
           <Link
             to="/moodboard"

@@ -11,7 +11,6 @@ import {
   HeartHandshake,
   Loader2,
   Luggage,
-  MapPin,
   PartyPopper,
   Shirt,
   Snowflake,
@@ -25,6 +24,7 @@ import { useToast } from "../hooks/useToast";
 import { OutfitSkeletonGrid } from "../components/SkeletonCard";
 import OutfitDetailModal from "../components/OutfitDetailModal";
 import OutfitCard from "../components/OutfitCard";
+import IndiaLocationPicker from "../components/IndiaLocationPicker";
 import { COLOURS } from "../utils/constants";
 
 const OCCASION_CARDS = [
@@ -60,7 +60,9 @@ export default function AIStylistPage() {
   const [style, setStyle] = useState(user?.style_preference || "Minimal");
   const [preferredColour, setPreferredColour] = useState("");
   const [description, setDescription] = useState("");
-  const [city, setCity] = useState(user?.default_city || "London");
+  const [city, setCity] = useState(
+    !user?.default_city || user.default_city === "London" ? "Delhi" : user.default_city
+  );
   const [useLiveWeather, setUseLiveWeather] = useState(true);
 
   const [mode, setMode] = useState("daily");
@@ -256,27 +258,19 @@ export default function AIStylistPage() {
                 2. Weather Condition
               </label>
               <div className="flex items-center gap-2 text-xs">
-                <div className="flex items-center bg-[#F8F6F1] rounded-full border border-[#E8E3DA] px-2.5 py-1">
-                  <MapPin className="w-3 h-3 mr-1 text-[#252525]" />
-                  <input
-                    type="text"
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    className="bg-transparent w-24 focus:outline-none text-xs"
-                    placeholder="City"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => loadWeather(city)}
-                    className="font-semibold text-[#252525] ml-1"
-                  >
-                    {loadingWeather ? "..." : "Sync"}
-                  </button>
-                </div>
+                <IndiaLocationPicker
+                  value={city}
+                  loading={loadingWeather}
+                  onChange={(stateName) => {
+                    setCity(stateName);
+                    setUseLiveWeather(true);
+                    loadWeather(stateName);
+                  }}
+                />
                 {weatherInfo && (
                   <span className="text-[11px] text-[#77736D] inline-flex items-center gap-1">
                     <CloudSun className="w-3.5 h-3.5" />
-                    {weatherInfo.temperature_c}°C
+                    {weatherInfo.temperature_c}°C · {weatherInfo.city}
                   </span>
                 )}
               </div>

@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { Check, Eye, EyeOff, Loader2, Sparkles } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { useToast } from "../hooks/useToast";
-import { STYLE_OPTIONS } from "../utils/constants";
+import { INDIA_STATES, STYLE_OPTIONS } from "../utils/constants";
 
 export default function AuthPage() {
   const { login, register, demoLogin } = useAuth();
@@ -22,7 +22,7 @@ export default function AuthPage() {
     email: "",
     password: "",
     style_preference: "Minimal",
-    default_city: "London",
+    default_city: "Delhi",
   });
 
   const handleSubmit = async (e) => {
@@ -210,17 +210,21 @@ export default function AuthPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-[#242424]/60 mb-1.5">
-                    City (Weather)
+                    Where from India?
                   </label>
-                  <input
-                    type="text"
+                  <select
                     value={form.default_city}
                     onChange={(e) =>
                       setForm({ ...form, default_city: e.target.value })
                     }
-                    placeholder="London"
-                    className="w-full px-3 py-2.5 rounded-xl bg-[#F8F7F4] border border-[#242424]/12 text-sm"
-                  />
+                    className="w-full px-3 py-2.5 rounded-xl bg-[#F8F6F1] border border-[#E8E3DA] text-sm"
+                  >
+                    {INDIA_STATES.map((st) => (
+                      <option key={st.state} value={st.state}>
+                        {st.state} ({st.capital})
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
             )}
