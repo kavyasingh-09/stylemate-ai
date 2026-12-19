@@ -28,7 +28,8 @@ export default function Navbar() {
     }`;
 
   return (
-    <header className="sticky top-0 z-40 bg-[#F8F6F1]/88 backdrop-blur-md border-b border-[#E8E3DA]">
+    <header className="sticky top-0 z-40 bg-[#F8F6F1]/90 backdrop-blur-md border-b border-[#E8E3DA]">
+      <div className="h-[3px] w-full bg-gradient-to-r from-[#C7B8E8] via-[#E08A73] to-[#7BA895]" />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between">
         {/* Logo */}
         <Link to="/" className="flex items-center gap-2.5 group">
