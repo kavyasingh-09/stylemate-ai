@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { useToast } from "../hooks/useToast";
+import ThemeToggle from "./ThemeToggle";
 
 const MENU_ITEMS = [
   { to: "/dashboard", label: "Overview", icon: LayoutDashboard },
@@ -123,6 +124,9 @@ export default function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobile
 
         {/* User Footer */}
         <div className="p-3 border-t border-[#E8E3DA] space-y-2">
+          <div className={`flex ${collapsed ? "justify-center" : "px-1"}`}>
+            <ThemeToggle compact={collapsed} />
+          </div>
           <Link
             to="/profile"
             className={`flex items-center gap-2.5 p-2 rounded-2xl hover:bg-[#F8F6F1] transition-colors ${

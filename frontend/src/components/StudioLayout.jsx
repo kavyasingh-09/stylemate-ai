@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { Menu, Sparkles } from "lucide-react";
 import Sidebar from "./Sidebar";
+import ThemeToggle from "./ThemeToggle";
 
 export default function StudioLayout({ children }) {
   const [collapsed, setCollapsed] = useState(false);
@@ -37,12 +38,15 @@ export default function StudioLayout({ children }) {
             </span>
           </Link>
 
-          <Link
-            to="/stylist"
-            className="px-3 py-1.5 rounded-full bg-[#C7B8E8]/50 text-[#252525] text-[11px] font-semibold"
-          >
-            Style
-          </Link>
+          <div className="flex items-center gap-2">
+            <ThemeToggle compact />
+            <Link
+              to="/stylist"
+              className="px-3 py-1.5 rounded-full bg-[#C7B8E8]/50 text-[#252525] text-[11px] font-semibold"
+            >
+              Style
+            </Link>
+          </div>
         </header>
 
         <main className="flex-1 p-4 sm:p-6 lg:p-10 max-w-[1440px] w-full mx-auto">
