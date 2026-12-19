@@ -7,6 +7,7 @@ import {
   CloudRain,
   CloudSun,
   Coffee,
+  FileDown,
   GraduationCap,
   HeartHandshake,
   Loader2,
@@ -25,6 +26,7 @@ import { OutfitSkeletonGrid } from "../components/SkeletonCard";
 import OutfitDetailModal from "../components/OutfitDetailModal";
 import OutfitCard from "../components/OutfitCard";
 import IndiaLocationPicker from "../components/IndiaLocationPicker";
+import { exportCapsulePackingPdf } from "../utils/exportCapsulePdf";
 import { COLOURS } from "../utils/constants";
 
 const OCCASION_CARDS = [
@@ -415,9 +417,29 @@ export default function AIStylistPage() {
       {/* Capsule Packing Checklist */}
       {!generating && capsuleItems.length > 0 && (
         <div className="rounded-3xl bg-white border border-[#C7B8E8] p-6 soft-shadow space-y-4">
-          <h2 className="font-editorial text-2xl font-semibold text-[#252525]">
-            Capsule Packing List ({capsuleItems.length} Essentials)
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-editorial text-2xl font-semibold text-[#252525]">
+              Capsule Packing List ({capsuleItems.length} Essentials)
+            </h2>
+            <button
+              type="button"
+              onClick={() => {
+                exportCapsulePackingPdf({
+                  capsuleItems,
+                  outfits,
+                  tripDays,
+                  city,
+                  weather,
+                  style,
+                });
+                showToast("Exported your Capsule Packing List as PDF!", "success");
+              }}
+              className="px-4 py-2 rounded-full bg-[#252525] text-[#F8F6F1] text-xs font-semibold hover:bg-[#3a3a3a] transition-colors flex items-center gap-1.5"
+            >
+              <FileDown className="w-3.5 h-3.5 text-[#C7B8E8]" />
+              Export Packing List (PDF)
+            </button>
+          </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
             {capsuleItems.map((item) => (
               <div
