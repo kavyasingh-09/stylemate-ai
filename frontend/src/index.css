@@ -75,3 +75,104 @@
   background-clip: text;
   color: transparent;
 }
+
+/* Luxury Midnight Atelier Dark Mode */
+html.dark {
+  color-scheme: dark;
+  background-color: #141417;
+  color: #F4F1EA;
+}
+
+html.dark body {
+  background-color: #141417;
+  color: #F4F1EA;
+}
+
+html.dark .atelier-grid {
+  background-image:
+    linear-gradient(to right, rgba(244, 241, 234, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(244, 241, 234, 0.045) 1px, transparent 1px);
+}
+
+html.dark .bg-\[\#F8F6F1\],
+html.dark .bg-\[\#F8F6F1\]\/88,
+html.dark .bg-\[\#F8F6F1\]\/90,
+html.dark .bg-\[\#F8F6F1\]\/70,
+html.dark .bg-\[\#F8F6F1\]\/65,
+html.dark .bg-\[\#F8F7F4\] {
+  background-color: #141417 !important;
+}
+
+html.dark .bg-white,
+html.dark .bg-white\/95,
+html.dark .bg-white\/92,
+html.dark .bg-white\/90,
+html.dark .bg-white\/85,
+html.dark .bg-white\/80 {
+  background-color: #1D1D22 !important;
+}
+
+html.dark .bg-\[\#EEE9DF\],
+html.dark .bg-\[\#EEE9DF\]\/55,
+html.dark .bg-\[\#EEE9DF\]\/60,
+html.dark .bg-\[\#EEE9DF\]\/70,
+html.dark .bg-\[\#F1EFEA\] {
+  background-color: #26262D !important;
+}
+
+html.dark .bg-\[\#F3EEFB\],
+html.dark .bg-\[\#FDF0EC\],
+html.dark .bg-\[\#EDF5F1\],
+html.dark .bg-\[\#FCF6EA\] {
+  background-color: #1F1F25 !important;
+}
+
+html.dark .text-\[\#252525\],
+html.dark .text-\[\#242424\] {
+  color: #F4F1EA !important;
+}
+
+html.dark .text-\[\#77736D\],
+html.dark .text-\[\#242424\]\/60,
+html.dark .text-\[\#242424\]\/65,
+html.dark .text-\[\#242424\]\/70 {
+  color: #A8A298 !important;
+}
+
+html.dark .border-\[\#E8E3DA\],
+html.dark .border-\[\#242424\]\/10,
+html.dark .border-\[\#242424\]\/12,
+html.dark .border-\[\#242424\]\/8 {
+  border-color: #2F2F37 !important;
+}
+
+html.dark .bg-\[\#252525\],
+html.dark .bg-\[\#242424\] {
+  background-color: #C7B8E8 !important;
+  color: #141417 !important;
+}
+
+html.dark .bg-\[\#252525\] *,
+html.dark .bg-\[\#242424\] * {
+  color: #141417 !important;
+}
+
+html.dark .text-\[\#F8F6F1\],
+html.dark .text-\[\#F8F7F4\] {
+  color: #141417 !important;
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  color: #F4F1EA !important;
+  background-color: #16161A !important;
+  border-color: #34343D !important;
+}
+
+html.dark .gradient-text-editorial {
+  background: linear-gradient(110deg, #C7B8E8 0%, #E08A73 52%, #7BA895 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
